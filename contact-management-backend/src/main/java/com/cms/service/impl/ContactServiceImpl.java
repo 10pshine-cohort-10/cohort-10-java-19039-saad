@@ -12,6 +12,9 @@ import com.cms.repository.ContactRepository;
 import com.cms.repository.ContactSpecifications;
 import com.cms.repository.UserRepository;
 import com.cms.service.ContactService;
+
+import java.time.Instant;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
@@ -87,6 +90,7 @@ public class ContactServiceImpl implements ContactService {
 
         // Phase 2: apply the requested state
         contactMapper.updateEntity(contact, request);
+        contact.setUpdatedAt(Instant.now()); // child-only changes do not trigger @PreUpdate
         Contact updated = contactRepository.saveAndFlush(contact);
         log.info("Contact updated: contactId={} userId={}", updated.getId(), userId);
 

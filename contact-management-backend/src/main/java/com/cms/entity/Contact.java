@@ -109,6 +109,10 @@ public class Contact {
         email.setContact(null);
     }
 
+    public void setUpdatedAt(Instant updatedAt) {
+        this.updatedAt = updatedAt;
+    }
+
     public void addPhoneNumber(ContactPhoneNumber phone) {
         phoneNumbers.add(phone);
         phone.setContact(this);
