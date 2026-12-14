@@ -1,5 +1,6 @@
 package com.cms.validation;
 
+import java.nio.charset.StandardCharsets;
 import jakarta.validation.ConstraintValidator;
 import jakarta.validation.ConstraintValidatorContext;
 
@@ -15,6 +16,9 @@ public class StrongPasswordValidator implements ConstraintValidator<StrongPasswo
             return true; // reported by @NotBlank
         }
         if (password.length() < MIN_LENGTH || password.length() > MAX_LENGTH) {
+            return false;
+        }
+        if (password.getBytes(StandardCharsets.UTF_8).length > 72) {
             return false;
         }
         boolean upper = false;

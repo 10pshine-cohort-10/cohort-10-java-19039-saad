@@ -54,8 +54,16 @@ class RegisterRequestValidationTest {
         assertThat(fields).containsExactly("confirmPassword");
     }
 
+    @Test
+    void passwordOver72Bytes_isReportedOnPasswordField() {
+        String password = "Aa1!" + "é".repeat(36); // 40 chars, 76 bytes
+        Set<String> fields = invalidFields(request("jane@example.com", "+15551234567", password, password));
+        assertThat(fields).contains("password");
+    }
+
     @ParameterizedTest
-    @ValueSource(strings = {"Ab1!xyz", "alllowercase1!", "ALLUPPERCASE1!", "NoDigitsHere!", "NoSymbol1234", "Has Space Only 1"})
+    @ValueSource(strings = { "Ab1!xyz", "alllowercase1!", "ALLUPPERCASE1!", "NoDigitsHere!", "NoSymbol1234",
+            "Has Space Only 1" })
     void weakPasswords_areRejected(String password) {
         assertThat(invalidFields(request("jane@example.com", "+15551234567", password, password)))
                 .contains("password");
@@ -68,7 +76,7 @@ class RegisterRequestValidationTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"plainaddress", "missing@tld", "two@@example.com", "with space@example.com"})
+    @ValueSource(strings = { "plainaddress", "missing@tld", "two@@example.com", "with space@example.com" })
     void malformedEmails_areRejected(String email) {
         assertThat(invalidFields(request(email, "+15551234567", "Str0ng!Pass1", "Str0ng!Pass1"))).contains("email");
     }
@@ -82,6 +90,8 @@ class RegisterRequestValidationTest {
     @Test
     void blankRequiredFields_areRejected() {
         RegisterRequest blank = new RegisterRequest(" ", "", "", "", "", "");
-        assertThat(invalidFields(blank)).contains("firstName", "lastName", "email", "phone", "password", "confirmPassword");
+        assertThat(invalidFields(blank)).contains("firstName", "lastName", "email", "phone", "password",
+                "confirmPassword");
     }
+
 }
