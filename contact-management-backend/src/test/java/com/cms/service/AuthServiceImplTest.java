@@ -32,6 +32,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.mockito.ArgumentCaptor;
 
 @ExtendWith(MockitoExtension.class)
 class AuthServiceImplTest {
@@ -91,6 +92,11 @@ class AuthServiceImplTest {
         assertThat(response.expiresIn()).isEqualTo(900L);
         assertThat(response.user().id()).isEqualTo(1L);
         assertThat(response.user().email()).isEqualTo("jane.doe@example.com");
+        ArgumentCaptor<User> tokenCaptor = ArgumentCaptor.forClass(User.class);
+        verify(jwtService).generateAccessToken(tokenCaptor.capture());
+        User mintedFor = tokenCaptor.getValue();
+        assertThat(mintedFor).isSameAs(saved);
+        assertThat(mintedFor.getTokenVersion()).isEqualTo(saved.getTokenVersion());
     }
 
     @Test
@@ -100,8 +106,8 @@ class AuthServiceImplTest {
         when(userRepository.existsByPhone("+15551234567")).thenReturn(false);
 
         assertThatThrownBy(() -> service.register(request))
-                .isInstanceOfSatisfying(DuplicateResourceException.class, ex ->
-                        assertThat(ex.getFieldErrors()).extracting(FieldErrorDetail::field).containsExactly("email"));
+                .isInstanceOfSatisfying(DuplicateResourceException.class, ex -> assertThat(ex.getFieldErrors())
+                        .extracting(FieldErrorDetail::field).containsExactly("email"));
 
         verify(userRepository, never()).saveAndFlush(any(User.class));
         verify(passwordEncoder, never()).encode(TestData.VALID_PASSWORD);
@@ -114,8 +120,8 @@ class AuthServiceImplTest {
         when(userRepository.existsByPhone("+15551234567")).thenReturn(true);
 
         assertThatThrownBy(() -> service.register(request))
-                .isInstanceOfSatisfying(DuplicateResourceException.class, ex ->
-                        assertThat(ex.getFieldErrors()).extracting(FieldErrorDetail::field).containsExactly("phone"));
+                .isInstanceOfSatisfying(DuplicateResourceException.class, ex -> assertThat(ex.getFieldErrors())
+                        .extracting(FieldErrorDetail::field).containsExactly("phone"));
     }
 
     @Test
@@ -125,8 +131,8 @@ class AuthServiceImplTest {
         when(userRepository.existsByPhone("+15551234567")).thenReturn(true);
 
         assertThatThrownBy(() -> service.register(request))
-                .isInstanceOfSatisfying(DuplicateResourceException.class, ex ->
-                        assertThat(ex.getFieldErrors()).extracting(FieldErrorDetail::field)
+                .isInstanceOfSatisfying(DuplicateResourceException.class,
+                        ex -> assertThat(ex.getFieldErrors()).extracting(FieldErrorDetail::field)
                                 .containsExactlyInAnyOrder("email", "phone"));
     }
 
@@ -136,7 +142,8 @@ class AuthServiceImplTest {
         when(userRepository.existsByEmail("jane@example.com")).thenReturn(false);
         when(userRepository.existsByPhone("+15551234567")).thenReturn(false);
         when(passwordEncoder.encode(TestData.VALID_PASSWORD)).thenReturn("hashed-password");
-        when(userRepository.saveAndFlush(any(User.class))).thenThrow(new DataIntegrityViolationException("UQ_users_email"));
+        when(userRepository.saveAndFlush(any(User.class)))
+                .thenThrow(new DataIntegrityViolationException("UQ_users_email"));
 
         assertThatThrownBy(() -> service.register(request)).isInstanceOf(DuplicateResourceException.class);
         verify(refreshTokenService, never()).issue(any());
@@ -193,7 +200,8 @@ class AuthServiceImplTest {
                 .isInstanceOf(InvalidCredentialsException.class)
                 .hasMessage("Invalid email/phone or password.");
 
-        // A BCrypt comparison is performed anyway so timing does not reveal whether the account exists.
+        // A BCrypt comparison is performed anyway so timing does not reveal whether the
+        // account exists.
         verify(passwordEncoder).matches(eq("whatever"), any());
         verify(refreshTokenService, never()).issue(any());
     }
