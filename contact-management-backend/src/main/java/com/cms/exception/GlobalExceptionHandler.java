@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -95,6 +96,13 @@ public class GlobalExceptionHandler {
                 log.warn("Upload rejected, too large: path={}", request.getRequestURI());
                 return build(HttpStatus.BAD_REQUEST, "FILE_TOO_LARGE", "The uploaded file exceeds the 2 MB limit.",
                                 request, null);
+        }
+
+        @ExceptionHandler(DataAccessException.class)
+        public ResponseEntity<ApiError> handleDataAccess(DataAccessException ex, HttpServletRequest request) {
+                log.error("Database access failure", ex);
+                return build(HttpStatus.SERVICE_UNAVAILABLE, "SERVICE_UNAVAILABLE",
+                                "The service is temporarily unavailable. Please try again later.", request, null);
         }
 
         @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
