@@ -18,6 +18,7 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentMatchers;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Sort;
@@ -49,7 +50,7 @@ class CsvExportServiceImplTest {
         contact.addEmail(new ContactEmail("danger@secure.com", EmailLabel.WORK, true));
         contact.addPhoneNumber(new ContactPhoneNumber("+15550000000", PhoneLabel.WORK, true));
 
-        when(contactRepository.findAll(any(Specification.class), any(Sort.class)))
+        when(contactRepository.findAll(ArgumentMatchers.<Specification<Contact>>any(), any(Sort.class)))
                 .thenReturn(List.of(contact));
 
         byte[] result = service.exportContactsToCsv(userId);
