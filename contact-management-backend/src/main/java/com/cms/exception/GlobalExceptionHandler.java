@@ -100,8 +100,11 @@ public class GlobalExceptionHandler {
         @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
         public ResponseEntity<ApiError> handleMethodNotSupported(HttpRequestMethodNotSupportedException ex,
                         HttpServletRequest request) {
-                return build(HttpStatus.METHOD_NOT_ALLOWED, "METHOD_NOT_ALLOWED",
+                ResponseEntity<ApiError> base = build(HttpStatus.METHOD_NOT_ALLOWED, "METHOD_NOT_ALLOWED",
                                 "This HTTP method is not supported for the requested resource.", request, null);
+                return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED)
+                                .headers(ex.getHeaders())
+                                .body(base.getBody());
         }
 
         @ExceptionHandler(NoResourceFoundException.class)
