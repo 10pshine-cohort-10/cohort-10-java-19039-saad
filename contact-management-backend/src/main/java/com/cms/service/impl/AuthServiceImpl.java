@@ -41,11 +41,14 @@ public class AuthServiceImpl implements AuthService {
     private final RefreshTokenService refreshTokenService;
     private final UserMapper userMapper;
 
-    /** Hash checked when the user does not exist so response time does not reveal which accounts exist. */
+    /**
+     * Hash checked when the user does not exist so response time does not reveal
+     * which accounts exist.
+     */
     private final String timingEqualizationHash;
 
     public AuthServiceImpl(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtService jwtService,
-                           RefreshTokenService refreshTokenService, UserMapper userMapper) {
+            RefreshTokenService refreshTokenService, UserMapper userMapper) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
@@ -77,7 +80,8 @@ public class AuthServiceImpl implements AuthService {
         try {
             user = userRepository.saveAndFlush(user);
         } catch (DataIntegrityViolationException e) {
-            // Two concurrent registrations passed the checks above; the unique constraints decide the winner.
+            // Two concurrent registrations passed the checks above; the unique constraints
+            // decide the winner.
             log.warn("Registration rejected by unique constraint", e);
             throw new DuplicateResourceException(DUPLICATE_MESSAGE, List.of());
         }
@@ -92,8 +96,14 @@ public class AuthServiceImpl implements AuthService {
         Optional<User> found = identifier.contains("@")
                 ? userRepository.findByEmail(EmailNormalizer.normalize(identifier))
                 : userRepository.findByPhone(PhoneNormalizer.normalize(identifier));
+        // Lock the account row (same lock as changePassword) and re-read it under the
+        // lock,
+        // so the hash we check is the latest committed one.
+        Optional<User> locked = found.isPresent()
+                ? userRepository.findByIdForUpdate(found.get().getId())
+                : Optional.empty();
 
-        String hashToCheck = found.map(User::getPasswordHash).orElse(timingEqualizationHash);
+        String hashToCheck = locked.map(User::getPasswordHash).orElse(timingEqualizationHash);
         boolean passwordMatches = passwordEncoder.matches(request.password(), hashToCheck);
 
         if (found.isEmpty() || !passwordMatches) {

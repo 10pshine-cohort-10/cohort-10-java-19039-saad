@@ -154,6 +154,7 @@ class AuthServiceImplTest {
     void login_withEmail_isCaseInsensitiveAndIssuesTokens() {
         User user = TestData.user(5L, "jane@example.com", "+15551234567", "stored-hash");
         when(userRepository.findByEmail("jane@example.com")).thenReturn(Optional.of(user));
+        when(userRepository.findByIdForUpdate(user.getId())).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("secret", "stored-hash")).thenReturn(true);
         stubTokenIssuing(5L);
 
@@ -169,6 +170,7 @@ class AuthServiceImplTest {
     void login_withFormattedPhone_looksUpNormalizedNumber() {
         User user = TestData.user(6L, "jane@example.com", "+15551234567", "stored-hash");
         when(userRepository.findByPhone("+15551234567")).thenReturn(Optional.of(user));
+        when(userRepository.findByIdForUpdate(user.getId())).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("secret", "stored-hash")).thenReturn(true);
         stubTokenIssuing(6L);
 
@@ -182,6 +184,7 @@ class AuthServiceImplTest {
     void login_withWrongPassword_throwsInvalidCredentialsAndIssuesNoTokens() {
         User user = TestData.user(5L, "jane@example.com", "+15551234567", "stored-hash");
         when(userRepository.findByEmail("jane@example.com")).thenReturn(Optional.of(user));
+        when(userRepository.findByIdForUpdate(user.getId())).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("wrong", "stored-hash")).thenReturn(false);
 
         assertThatThrownBy(() -> service.login(new LoginRequest("jane@example.com", "wrong")))
