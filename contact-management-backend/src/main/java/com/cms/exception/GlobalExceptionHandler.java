@@ -24,6 +24,7 @@ import org.springframework.web.method.annotation.HandlerMethodValidationExceptio
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 
 /**
  * Single place that turns every failure into the consistent {@link ApiError}
@@ -81,7 +82,7 @@ public class GlobalExceptionHandler {
         }
 
         @ExceptionHandler({ HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class,
-                        MissingServletRequestParameterException.class })
+                        MissingServletRequestParameterException.class, MissingServletRequestPartException.class })
         public ResponseEntity<ApiError> handleMalformedRequest(Exception ex, HttpServletRequest request) {
                 log.warn("Malformed request: type={} path={}", ex.getClass().getSimpleName(), request.getRequestURI());
                 return build(HttpStatus.BAD_REQUEST, "MALFORMED_REQUEST",
