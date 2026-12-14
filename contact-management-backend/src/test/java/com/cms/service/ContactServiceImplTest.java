@@ -30,6 +30,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentMatchers;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
@@ -173,7 +174,8 @@ class ContactServiceImplTest {
         contact.setLastName("Danvers");
         Page<Contact> page = new PageImpl<>(List.of(contact), pageable, 1);
 
-        when(contactRepository.findAll(any(Specification.class), eq(pageable))).thenReturn(page);
+        when(contactRepository.findAll(ArgumentMatchers.<Specification<Contact>>any(), eq(pageable)))
+                .thenReturn(page);
 
         PageResponse<ContactSummaryResponse> result = service.getContacts(userId, "Carol", null, null, pageable);
 
