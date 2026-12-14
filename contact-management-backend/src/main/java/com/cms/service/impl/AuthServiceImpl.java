@@ -94,16 +94,10 @@ public class AuthServiceImpl implements AuthService {
     public AuthResponse login(LoginRequest request) {
         String identifier = request.identifier().trim();
         Optional<User> found = identifier.contains("@")
-                ? userRepository.findByEmail(EmailNormalizer.normalize(identifier))
-                : userRepository.findByPhone(PhoneNormalizer.normalize(identifier));
-        // Lock the account row (same lock as changePassword) and re-read it under the
-        // lock,
-        // so the hash we check is the latest committed one.
-        Optional<User> locked = found.isPresent()
-                ? userRepository.findByIdForUpdate(found.get().getId())
-                : Optional.empty();
+                ? userRepository.findByEmailForUpdate(EmailNormalizer.normalize(identifier))
+                : userRepository.findByPhoneForUpdate(PhoneNormalizer.normalize(identifier));
 
-        String hashToCheck = locked.map(User::getPasswordHash).orElse(timingEqualizationHash);
+        String hashToCheck = found.map(User::getPasswordHash).orElse(timingEqualizationHash);
         boolean passwordMatches = passwordEncoder.matches(request.password(), hashToCheck);
 
         if (found.isEmpty() || !passwordMatches) {
