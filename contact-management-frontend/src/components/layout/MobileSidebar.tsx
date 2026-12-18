@@ -1,5 +1,5 @@
 import { X } from 'lucide-react';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { Sidebar } from './Sidebar';
 
 interface MobileSidebarProps {
@@ -7,7 +7,12 @@ interface MobileSidebarProps {
   onClose: () => void;
 }
 
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
 export function MobileSidebar({ open, onClose }: MobileSidebarProps) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+
   // Prevent background scrolling when mobile drawer is open
   useEffect(() => {
     if (open) {
@@ -33,12 +38,68 @@ export function MobileSidebar({ open, onClose }: MobileSidebarProps) {
     return () => mq.removeEventListener('change', handleChange);
   }, [onClose]);
 
+  // Focus management: move focus in, trap Tab, close on Escape, restore focus on close
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    const previouslyFocused = document.activeElement as HTMLElement | null;
+    const dialog = dialogRef.current;
+
+    const getFocusable = () =>
+      dialog ? Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE)) : [];
+
+    // Move focus into the drawer
+    const items = getFocusable();
+    (items[0] ?? dialog)?.focus();
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+        return;
+      }
+      if (e.key !== 'Tab') {
+        return;
+      }
+      const focusable = getFocusable();
+      if (focusable.length === 0) {
+        e.preventDefault();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+      if (e.shiftKey && (active === first || !dialog?.contains(active))) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (active === last || !dialog?.contains(active))) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      // Restore focus to the element that opened the drawer (the hamburger)
+      previouslyFocused?.focus();
+    };
+  }, [open, onClose]);
+
   if (!open) {
     return null;
   }
 
   return (
-    <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true">
+    <div
+      ref={dialogRef}
+      tabIndex={-1}
+      className="fixed inset-0 z-50 outline-none lg:hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Navigation menu"
+    >
       {/* Backdrop */}
       <div
         className="fixed inset-0 bg-charcoal-900/50 backdrop-blur-sm transition-opacity"
