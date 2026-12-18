@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Mail } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Alert } from '../../components/common/Alert';
 import { Button } from '../../components/common/Button';
 import { Checkbox } from '../../components/forms/Checkbox';
@@ -14,6 +14,7 @@ import { loginSchema, normalizePhone, type LoginFormValues } from '../../schemas
 import { parseApiError } from '../../utils/errors';
 
 export default function LoginPage() {
+  const location = useLocation();
   const { login } = useAuth();
   const [serverError, setServerError] = useState<string | null>(null);
 
@@ -74,7 +75,11 @@ await login({ identifier: normalizedIdentifier, password }, rememberMe);
 
       <p className="mt-7 text-center text-sm text-charcoal-500">
         New here?{' '}
-        <Link to="/register" className="font-medium text-bronze-600 underline-offset-4 hover:underline">
+          <Link
+            to="/register"
+            state={location.state}
+            className="font-medium text-bronze-600 underline-offset-4 hover:underline"
+          >
           Create an account
         </Link>
       </p>

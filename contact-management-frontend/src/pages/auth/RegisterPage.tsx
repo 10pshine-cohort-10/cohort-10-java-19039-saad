@@ -3,7 +3,7 @@ import { Mail, Phone } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import toast from 'react-hot-toast';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Alert } from '../../components/common/Alert';
 import { Button } from '../../components/common/Button';
 import { Checkbox } from '../../components/forms/Checkbox';
@@ -21,6 +21,7 @@ type ServerField = (typeof FORM_FIELDS)[number];
 const isFormField = (field: string): field is ServerField => (FORM_FIELDS as readonly string[]).includes(field);
 
 export default function RegisterPage() {
+  const location = useLocation();
   const { register: registerAccount } = useAuth();
   const [serverError, setServerError] = useState<string | null>(null);
 
@@ -155,7 +156,11 @@ export default function RegisterPage() {
 
       <p className="mt-7 text-center text-sm text-charcoal-500">
         Already have an account?{' '}
-        <Link to="/login" className="font-medium text-bronze-600 underline-offset-4 hover:underline">
+        <Link
+            to="login"
+            state={location.state}
+            className="font-medium text-bronze-600 underline-offset-4 hover:underline"
+          >
           Sign in
         </Link>
       </p>
