@@ -4,7 +4,11 @@ import { cn } from '../../utils/classNames';
 
 export function PasswordStrength({ value }: { value: string }) {
   return (
-    <ul className="mt-2.5 grid grid-cols-1 gap-1.5 sm:grid-cols-2" aria-label="Password requirements">
+    <ul
+  className="mt-2.5 grid grid-cols-1 gap-1.5 sm:grid-cols-2"
+  aria-label="Password requirements"
+  aria-live="polite"
+>
       {PASSWORD_RULES.map((rule) => {
         const met = rule.test(value);
         const Icon = met ? Check : Circle;
