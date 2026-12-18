@@ -60,11 +60,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStatus('authenticated');
   }, []);
 
-  const logout = useCallback(async () => {
+ const logout = useCallback(async () => {
+  try {
     await endSession();
+  } finally {
+    // Always clear local auth state, even if endSession throws
     setUser(null);
     setStatus('unauthenticated');
-  }, []);
+  }
+}, []);
 
   const value = useMemo<AuthContextValue>(
     () => ({ user, status, login, register, logout }),
