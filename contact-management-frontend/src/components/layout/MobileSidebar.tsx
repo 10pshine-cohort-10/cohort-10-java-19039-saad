@@ -20,6 +20,19 @@ export function MobileSidebar({ open, onClose }: MobileSidebarProps) {
     };
   }, [open]);
 
+  // Close the drawer when the viewport reaches the desktop (lg) breakpoint,
+  // so the hidden drawer cannot keep the body scroll lock.
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const handleChange = (e: MediaQueryListEvent) => {
+      if (e.matches) {
+        onClose();
+      }
+    };
+    mq.addEventListener('change', handleChange);
+    return () => mq.removeEventListener('change', handleChange);
+  }, [onClose]);
+
   if (!open) {
     return null;
   }
