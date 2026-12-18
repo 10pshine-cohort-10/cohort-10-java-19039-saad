@@ -10,7 +10,7 @@ import { PasswordField } from '../../components/forms/PasswordField';
 import { TextField } from '../../components/forms/TextField';
 import { AuthLayout } from '../../components/layout/AuthLayout';
 import { useAuth } from '../../hooks/useAuth';
-import { loginSchema, type LoginFormValues } from '../../schemas/authSchemas';
+import { loginSchema, normalizePhone, type LoginFormValues } from '../../schemas/authSchemas';
 import { parseApiError } from '../../utils/errors';
 
 export default function LoginPage() {
@@ -29,7 +29,9 @@ export default function LoginPage() {
   const onSubmit = handleSubmit(async ({ identifier, password, rememberMe }) => {
     setServerError(null);
     try {
-      await login({ identifier: identifier.trim(), password }, rememberMe);
+      const trimmed = identifier.trim();
+const normalizedIdentifier = trimmed.includes('@') ? trimmed : normalizePhone(trimmed);
+await login({ identifier: normalizedIdentifier, password }, rememberMe);
       // On success AuthProvider flips to "authenticated" and PublicOnlyRoute redirects to the dashboard.
     } catch (error) {
       setServerError(parseApiError(error).message);
