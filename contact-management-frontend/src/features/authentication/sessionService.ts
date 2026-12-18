@@ -12,30 +12,40 @@ export function persistNewSession(session: AuthResponse, remember: boolean): voi
 
 /**
  * Exchanges the stored refresh token for a new token pair.
- * Refresh tokens are single use, so concurrent callers (React StrictMode, parallel 401s) must share one request.
+ * Refresh tokens are single use, so callers must share one request: in the same tab through
+ * `inflightRefresh`, and across tabs through a Web Lock. The token is read only after the lock is held,
+ * so a tab never submits a token that another tab has already consumed.
  */
-export function refreshSession(): Promise<AuthResponse> {
-  if (inflightRefresh) {
-    return inflightRefresh;
+async function runRefresh(): Promise<AuthResponse> {
+  const usedToken = tokenStorage.getRefreshToken(); // read AFTER acquiring the lock
+  if (!usedToken) {
+    throw new Error('No refresh token available');
   }
-  const refreshToken = tokenStorage.getRefreshToken();
-  if (!refreshToken) {
-    return Promise.reject(new Error('No refresh token available'));
-  }
-  inflightRefresh = authApi
-    .refresh(refreshToken)
-    .then((session) => {
-      tokenStorage.setAccessToken(session.accessToken);
-      tokenStorage.rotateRefreshToken(session.refreshToken);
-      return session;
-    })
-    .catch((error: unknown) => {
+  try {
+    const session = await authApi.refresh(usedToken);
+    tokenStorage.setAccessToken(session.accessToken);
+    tokenStorage.rotateRefreshToken(session.refreshToken);
+    return session;
+  } catch (error: unknown) {
+    // An older failure must not wipe a newer token saved by another tab.
+    if (tokenStorage.getRefreshToken() === usedToken) {
       tokenStorage.clear();
-      throw error;
-    })
-    .finally(() => {
-      inflightRefresh = null;
-    });
+    }
+    throw error;
+  }
+}
+
+function refreshAcrossTabs(): Promise<AuthResponse> {
+  if (typeof navigator !== 'undefined' && 'locks' in navigator) {
+    return navigator.locks.request('cms-refresh-session', runRefresh);
+  }
+  return runRefresh(); // fallback for browsers without Web Locks
+}
+
+export function refreshSession(): Promise<AuthResponse> {
+  inflightRefresh ??= refreshAcrossTabs().finally(() => {
+    inflightRefresh = null;
+  });
   return inflightRefresh;
 }
 
