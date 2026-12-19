@@ -1,0 +1,127 @@
+import type { AuthResponse } from '../../types/api';
+import { tokenStorage } from '../../utils/tokenStorage';
+import { authApi } from './authApi';
+
+let inflightRefresh: Promise<AuthResponse> | null = null;
+
+/** Saves the tokens of a fresh sign-in / registration. */
+export function persistNewSession(session: AuthResponse, remember: boolean): void {
+  tokenStorage.setAccessToken(session.accessToken);
+  tokenStorage.setRefreshToken(session.refreshToken, remember);
+}
+
+/**
+ * Exchanges the stored refresh token for a new token pair.
+ * Refresh tokens are single use, so callers must share one request: in the same tab through
+ * `inflightRefresh`, and across tabs through a Web Lock. The token is read only after the lock is held,
+ * so a tab never submits a token that another tab has already consumed.
+ */
+async function runRefresh(): Promise<AuthResponse> {
+  const usedToken = tokenStorage.getRefreshToken(); // read AFTER acquiring the lock
+  if (!usedToken) {
+    throw new Error('No refresh token available');
+  }
+  try {
+        const session = await authApi.refresh(usedToken);
+    // Logout (or another tab) may have changed the stored token while the request was pending.
+    if (tokenStorage.getRefreshToken() !== usedToken) {
+      // Session ended: best-effort revoke of the rotated token so it cannot restore the session.
+      try {
+        await authApi.logout(session.refreshToken);
+      } catch {
+        // ignore, the server may be unreachable
+      }
+      throw new Error('Session changed during refresh');
+    }
+    tokenStorage.setAccessToken(session.accessToken);
+    tokenStorage.rotateRefreshToken(session.refreshToken);
+    return session;
+  } catch (error: unknown) {
+    // An older failure must not wipe a newer token saved by another tab.
+    if (tokenStorage.getRefreshToken() === usedToken) {
+      tokenStorage.clear();
+    }
+    throw error;
+  }
+}
+const LOCK_KEY = 'cms.refreshLock';
+const LOCK_TTL_MS = 10_000; // a crashed tab can never block others longer than this
+const LOCK_WAIT_MS = 15_000;
+const LOCK_POLL_MS = 100;
+
+function readLease(): { owner: string; expires: number } | null {
+  try {
+    const raw = window.localStorage.getItem(LOCK_KEY);
+    return raw ? (JSON.parse(raw) as { owner: string; expires: number }) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Best-effort lease: write our id, then read it back to confirm we won. */
+function tryAcquireLease(owner: string): boolean {
+  try {
+    const current = readLease();
+    if (current && current.expires > Date.now()) {
+      return false;
+    }
+    window.localStorage.setItem(LOCK_KEY, JSON.stringify({ owner, expires: Date.now() + LOCK_TTL_MS }));
+    return readLease()?.owner === owner;
+  } catch {
+    return true; // storage blocked: coordination is impossible, so proceed
+  }
+}
+
+function releaseLease(owner: string): void {
+  try {
+    if (readLease()?.owner === owner) {
+      window.localStorage.removeItem(LOCK_KEY);
+    }
+  } catch {
+    // ignore
+  }
+}
+
+async function refreshWithLeaseLock(): Promise<AuthResponse> {
+  const owner = `${Date.now()}-${crypto.randomUUID()}`;
+  const deadline = Date.now() + LOCK_WAIT_MS;
+  while (!tryAcquireLease(owner)) {
+    if (Date.now() > deadline) {
+      break; // give up waiting; the lease TTL has expired by now anyway
+    }
+    await new Promise((resolve) => setTimeout(resolve, LOCK_POLL_MS));
+  }
+  try {
+    // runRefresh re-reads the stored token, so it uses the newest one
+    // if another tab refreshed while we were waiting.
+    return await runRefresh();
+  } finally {
+    releaseLease(owner);
+  }
+}
+
+function refreshAcrossTabs(): Promise<AuthResponse> {
+  if (typeof navigator !== 'undefined' && 'locks' in navigator) {
+    return navigator.locks.request('cms-refresh-session', runRefresh);
+  }
+    return refreshWithLeaseLock(); // fallback for browsers without Web Locks
+}
+
+export function refreshSession(): Promise<AuthResponse> {
+  inflightRefresh ??= refreshAcrossTabs().finally(() => {
+    inflightRefresh = null;
+  });
+  return inflightRefresh;
+}
+
+/** Revokes the refresh token on the server (best effort) and wipes local credentials. */
+export async function endSession(): Promise<void> {
+  const refreshToken = tokenStorage.getRefreshToken();
+  try {
+    await authApi.logout(refreshToken);
+  } catch {
+    // The server being unreachable must never trap the user in a signed-in state.
+  } finally {
+    tokenStorage.clear();
+  }
+}
