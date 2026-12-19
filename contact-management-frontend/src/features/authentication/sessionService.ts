@@ -83,7 +83,7 @@ function releaseLease(owner: string): void {
 }
 
 async function refreshWithLeaseLock(): Promise<AuthResponse> {
-  const owner = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  const owner = `${Date.now()}-${crypto.randomUUID()}`;
   const deadline = Date.now() + LOCK_WAIT_MS;
   while (!tryAcquireLease(owner)) {
     if (Date.now() > deadline) {

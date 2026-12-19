@@ -8,9 +8,12 @@
 const REFRESH_KEY = 'cms.refreshToken';
 
 type StoreName = 'local' | 'session';
+type Tier = StoreName | 'memory';
 
 let accessToken: string | null = null;
 let memoryRefreshToken: string | null = null;
+// Where the refresh token was last stored by this tab. null = unknown (e.g. after a page reload).
+let tier: Tier | null = null;
 
 /** Acquires a storage object inside a try, because merely reading window.localStorage can throw. */
 function getStore(name: StoreName): Storage | null {
@@ -73,24 +76,32 @@ export const tokenStorage = {
       // Persisted: drop the copy from the other store and from memory.
       safeRemove(other, REFRESH_KEY);
       memoryRefreshToken = null;
+      tier = target;
     } else {
-      // Persistence failed: keep the old stored copies untouched is unsafe (they may be stale),
-      // so remove them and hold the new token in memory instead.
+      // Persistence failed: remove possibly stale stored copies and hold the new token in memory.
       safeRemove('local', REFRESH_KEY);
       safeRemove('session', REFRESH_KEY);
       memoryRefreshToken = token;
+      tier = 'memory';
     }
   },
 
-  /** Replaces the refresh token in whichever storage currently holds it (token rotation). */
+  /** Replaces the refresh token in the tier that currently holds it (token rotation). */
   rotateRefreshToken(token: string): void {
-    const remembered = safeGet('local', REFRESH_KEY) !== null;
+    if (tier === 'memory') {
+      // Memory-only session: keep it memory-only, never promote it to persistent storage.
+      memoryRefreshToken = token;
+      return;
+    }
+    // Known tier first; otherwise (e.g. after reload) detect from what is stored.
+    const remembered = tier ? tier === 'local' : safeGet('local', REFRESH_KEY) !== null;
     this.setRefreshToken(token, remembered);
   },
 
   clear(): void {
     accessToken = null;
     memoryRefreshToken = null;
+    tier = null;
     safeRemove('local', REFRESH_KEY);
     safeRemove('session', REFRESH_KEY);
   },
