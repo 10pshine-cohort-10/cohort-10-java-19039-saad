@@ -157,7 +157,7 @@ export default function RegisterPage() {
       <p className="mt-7 text-center text-sm text-charcoal-500">
         Already have an account?{' '}
         <Link
-            to="login"
+            to="/login"
             state={location.state}
             className="font-medium text-bronze-600 underline-offset-4 hover:underline"
           >
