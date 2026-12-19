@@ -1,8 +1,9 @@
 import axios, { type InternalAxiosRequestConfig } from 'axios';
-import { refreshSession } from '../features/authentication/sessionService';
+import { RefreshSupersededError , refreshSession } from '../features/authentication/sessionService';
 import { sessionEvents } from '../utils/sessionEvents';
 import { tokenStorage } from '../utils/tokenStorage';
 import { apiClient } from './apiClient';
+
 
 const AUTH_PATHS = ['/auth/login', '/auth/register', '/auth/refresh', '/auth/logout'];
 
@@ -42,8 +43,10 @@ export function installAuthInterceptors(): void {
         const session = await refreshSession();
         config.headers.Authorization = `Bearer ${session.accessToken}`;
         return await apiClient(config);
-      } catch {
-        sessionEvents.emitExpired();
+            } catch (refreshError) {
+        if (!(refreshError instanceof RefreshSupersededError)) {
+          sessionEvents.emitExpired();
+        }
         throw error;
       }
     },

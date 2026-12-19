@@ -23,6 +23,13 @@ function isAuthFailure(error: unknown): boolean {
   const status = (error as { response?: { status?: number } }).response?.status;
   return status === 401 || status === 403;
 }
+/** Thrown when the stored refresh token changed while a refresh was in flight (logout or a newer sign-in). */
+export class RefreshSupersededError extends Error {
+  constructor() {
+    super('Session changed during refresh');
+    this.name = 'RefreshSupersededError';
+  }
+}
 async function runRefresh(): Promise<AuthResponse> {
   const usedToken = tokenStorage.getRefreshToken(); // read AFTER acquiring the lock
   if (!usedToken) {
@@ -38,7 +45,7 @@ async function runRefresh(): Promise<AuthResponse> {
       } catch {
         // ignore, the server may be unreachable
       }
-      throw new Error('Session changed during refresh');
+      throw new RefreshSupersededError();
     }
     tokenStorage.setAccessToken(session.accessToken);
     tokenStorage.rotateRefreshToken(session.refreshToken);
