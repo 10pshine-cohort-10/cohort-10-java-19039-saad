@@ -31,9 +31,19 @@ export function isValidEmail(value: string): boolean {
 
 export const isValidPhone = (value: string): boolean => PHONE_PATTERN.test(normalizePhone(value));
 
-/** Password policy shared with the backend (@StrongPassword). */
+const MAX_PASSWORD_BYTES = 72;
+
+/** True when the password fits BCrypt's 72-byte UTF-8 limit (same rule as the backend). */
+export function fitsPasswordByteLimit(value: string): boolean {
+  return new TextEncoder().encode(value).length <= MAX_PASSWORD_BYTES;
+}
+
 export const PASSWORD_RULES = [
-  { id: 'length', label: 'At least 8 characters', test: (v: string) => v.length >= 8 && v.length <= 72 },
+  {
+    id: 'length',
+    label: 'At least 8 characters (max 72 bytes)',
+    test: (v: string) => v.length >= 8 && v.length <= 72 && fitsPasswordByteLimit(v),
+  },
   { id: 'upper', label: 'One uppercase letter', test: (v: string) => /[A-Z]/.test(v) },
   { id: 'lower', label: 'One lowercase letter', test: (v: string) => /[a-z]/.test(v) },
   { id: 'digit', label: 'One number', test: (v: string) => /\d/.test(v) },
@@ -48,7 +58,10 @@ export const passwordSchema = z
   .regex(/[A-Z]/, 'Include at least one uppercase letter')
   .regex(/[a-z]/, 'Include at least one lowercase letter')
   .regex(/\d/, 'Include at least one number')
-  .regex(/[^A-Za-z0-9\s]/, 'Include at least one symbol');
+  .regex(/[^A-Za-z0-9\s]/, 'Include at least one symbol')
+  .refine(fitsPasswordByteLimit, {
+    message: 'Password must be at most 72 bytes (accented or special characters count as more than one)',
+  });
 
 export const phoneSchema = z
   .string()
