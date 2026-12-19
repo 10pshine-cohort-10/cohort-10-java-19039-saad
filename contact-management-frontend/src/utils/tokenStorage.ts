@@ -5,27 +5,38 @@
  */
 const REFRESH_KEY = 'cms.refreshToken';
 
+type StoreName = 'local' | 'session';
+
 let accessToken: string | null = null;
 
-function safeGet(storage: Storage, key: string): string | null {
+/** Acquires a storage object inside a try, because merely reading window.localStorage can throw. */
+function getStore(name: StoreName): Storage | null {
   try {
-    return storage.getItem(key);
+    return name === 'local' ? window.localStorage : window.sessionStorage;
   } catch {
     return null;
   }
 }
 
-function safeSet(storage: Storage, key: string, value: string): void {
+function safeGet(name: StoreName, key: string): string | null {
   try {
-    storage.setItem(key, value);
+    return getStore(name)?.getItem(key) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function safeSet(name: StoreName, key: string, value: string): void {
+  try {
+    getStore(name)?.setItem(key, value);
   } catch {
     // Storage may be unavailable (private mode / quota); the session then lasts until the tab reloads.
   }
 }
 
-function safeRemove(storage: Storage, key: string): void {
+function safeRemove(name: StoreName, key: string): void {
   try {
-    storage.removeItem(key);
+    getStore(name)?.removeItem(key);
   } catch {
     // ignore
   }
@@ -41,25 +52,25 @@ export const tokenStorage = {
   },
 
   getRefreshToken(): string | null {
-    return safeGet(window.localStorage, REFRESH_KEY) ?? safeGet(window.sessionStorage, REFRESH_KEY);
+    return safeGet('local', REFRESH_KEY) ?? safeGet('session', REFRESH_KEY);
   },
 
   /** Stores a refresh token from a fresh sign-in, honouring the "Remember me" choice. */
   setRefreshToken(token: string, remember: boolean): void {
-    safeRemove(window.localStorage, REFRESH_KEY);
-    safeRemove(window.sessionStorage, REFRESH_KEY);
-    safeSet(remember ? window.localStorage : window.sessionStorage, REFRESH_KEY, token);
+    safeRemove('local', REFRESH_KEY);
+    safeRemove('session', REFRESH_KEY);
+    safeSet(remember ? 'local' : 'session', REFRESH_KEY, token);
   },
 
   /** Replaces the refresh token in whichever storage currently holds it (token rotation). */
   rotateRefreshToken(token: string): void {
-    const remembered = safeGet(window.localStorage, REFRESH_KEY) !== null;
+    const remembered = safeGet('local', REFRESH_KEY) !== null;
     this.setRefreshToken(token, remembered);
   },
 
   clear(): void {
     accessToken = null;
-    safeRemove(window.localStorage, REFRESH_KEY);
-    safeRemove(window.sessionStorage, REFRESH_KEY);
+    safeRemove('local', REFRESH_KEY);
+    safeRemove('session', REFRESH_KEY);
   },
 };
