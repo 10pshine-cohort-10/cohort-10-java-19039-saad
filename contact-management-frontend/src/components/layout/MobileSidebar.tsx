@@ -13,6 +13,12 @@ const FOCUSABLE =
 export function MobileSidebar({ open, onClose }: MobileSidebarProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
 
+  // Always holds the latest onClose, so effects don't need it as a dependency
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
   // Prevent background scrolling when mobile drawer is open
   useEffect(() => {
     if (open) {
@@ -31,14 +37,15 @@ export function MobileSidebar({ open, onClose }: MobileSidebarProps) {
     const mq = window.matchMedia('(min-width: 1024px)');
     const handleChange = (e: MediaQueryListEvent) => {
       if (e.matches) {
-        onClose();
+        onCloseRef.current();
       }
     };
     mq.addEventListener('change', handleChange);
     return () => mq.removeEventListener('change', handleChange);
-  }, [onClose]);
+  }, []);
 
-  // Focus management: move focus in, trap Tab, close on Escape, restore focus on close
+  // Focus management: move focus in, trap Tab, close on Escape, restore focus on close.
+  // Keyed on `open` only, so parent re-renders never restart it.
   useEffect(() => {
     if (!open) {
       return;
@@ -56,7 +63,7 @@ export function MobileSidebar({ open, onClose }: MobileSidebarProps) {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (e.key !== 'Tab') {
@@ -85,7 +92,7 @@ export function MobileSidebar({ open, onClose }: MobileSidebarProps) {
       // Restore focus to the element that opened the drawer (the hamburger)
       previouslyFocused?.focus();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) {
     return null;
