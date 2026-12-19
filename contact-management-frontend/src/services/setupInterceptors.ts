@@ -1,5 +1,5 @@
 import axios, { type InternalAxiosRequestConfig } from 'axios';
-import { RefreshSupersededError , refreshSession } from '../features/authentication/sessionService';
+import { isAuthFailure, RefreshSupersededError , refreshSession } from '../features/authentication/sessionService';
 import { sessionEvents } from '../utils/sessionEvents';
 import { tokenStorage } from '../utils/tokenStorage';
 import { apiClient } from './apiClient';
@@ -43,7 +43,7 @@ let session;
 try {
   session = await refreshSession();
 } catch (refreshError) {
-  if (!(refreshError instanceof RefreshSupersededError)) {
+  if (!(refreshError instanceof RefreshSupersededError) && isAuthFailure(refreshError)) {
     sessionEvents.emitExpired();
   }
   throw error; // reject the original 401, as before

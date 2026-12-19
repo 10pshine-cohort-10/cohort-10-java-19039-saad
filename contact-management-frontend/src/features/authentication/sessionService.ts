@@ -16,7 +16,7 @@ export function persistNewSession(session: AuthResponse, remember: boolean): voi
  * `inflightRefresh`, and across tabs through a Web Lock. The token is read only after the lock is held,
  * so a tab never submits a token that another tab has already consumed.
  */
-function isAuthFailure(error: unknown): boolean {
+export function isAuthFailure(error: unknown): boolean {
   if (typeof error !== 'object' || error === null) {
     return false;
   }
