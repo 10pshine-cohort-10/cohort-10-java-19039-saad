@@ -12,8 +12,6 @@ type Tier = StoreName | 'memory';
 
 let accessToken: string | null = null;
 let memoryRefreshToken: string | null = null;
-// Where the refresh token was last stored by this tab. null = unknown (e.g. after a page reload).
-let tier: Tier | null = null;
 
 /** Acquires a storage object inside a try, because merely reading window.localStorage can throw. */
 function getStore(name: StoreName): Storage | null {
@@ -54,6 +52,22 @@ function safeRemove(name: StoreName, key: string): void {
   }
 }
 
+/** Reads the current refresh token together with the tier it was actually read from. */
+function readSelected(): { token: string; tier: Tier } | null {
+  const local = safeGet('local', REFRESH_KEY);
+  if (local !== null) {
+    return { token: local, tier: 'local' };
+  }
+  const session = safeGet('session', REFRESH_KEY);
+  if (session !== null) {
+    return { token: session, tier: 'session' };
+  }
+  if (memoryRefreshToken !== null) {
+    return { token: memoryRefreshToken, tier: 'memory' };
+  }
+  return null;
+}
+
 export const tokenStorage = {
   getAccessToken(): string | null {
     return accessToken;
@@ -64,7 +78,7 @@ export const tokenStorage = {
   },
 
   getRefreshToken(): string | null {
-    return safeGet('local', REFRESH_KEY) ?? safeGet('session', REFRESH_KEY) ?? memoryRefreshToken;
+    return readSelected()?.token ?? null;
   },
 
   /** Stores a refresh token from a fresh sign-in, honouring the "Remember me" choice. */
@@ -76,32 +90,29 @@ export const tokenStorage = {
       // Persisted: drop the copy from the other store and from memory.
       safeRemove(other, REFRESH_KEY);
       memoryRefreshToken = null;
-      tier = target;
     } else {
       // Persistence failed: remove possibly stale stored copies and hold the new token in memory.
       safeRemove('local', REFRESH_KEY);
       safeRemove('session', REFRESH_KEY);
       memoryRefreshToken = token;
-      tier = 'memory';
     }
   },
 
-  /** Replaces the refresh token in the tier that currently holds it (token rotation). */
+  /** Replaces the refresh token in the tier it is currently read from (token rotation). */
   rotateRefreshToken(token: string): void {
-    if (tier === 'memory') {
+    const selected = readSelected();
+    if (selected?.tier === 'memory') {
       // Memory-only session: keep it memory-only, never promote it to persistent storage.
       memoryRefreshToken = token;
       return;
     }
-    // Known tier first; otherwise (e.g. after reload) detect from what is stored.
-    const remembered = tier ? tier === 'local' : safeGet('local', REFRESH_KEY) !== null;
-    this.setRefreshToken(token, remembered);
+    // Rotate in the tier the current token really lives in (default: session storage).
+    this.setRefreshToken(token, selected?.tier === 'local');
   },
 
   clear(): void {
     accessToken = null;
     memoryRefreshToken = null;
-    tier = null;
     safeRemove('local', REFRESH_KEY);
     safeRemove('session', REFRESH_KEY);
   },
