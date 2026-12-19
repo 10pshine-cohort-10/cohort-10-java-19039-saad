@@ -24,10 +24,20 @@ export function parseApiError(error: unknown): ParsedApiError {
     const { status, data } = error.response;
     if (isApiErrorBody(data) && typeof data.message === 'string') {
       const fieldErrors: Record<string, string> = {};
-      for (const item of data.fieldErrors ?? []) {
-        // keep the first message per field
-        fieldErrors[item.field] ??= item.message;
+      const rawFieldErrors: unknown = data.fieldErrors;
+      if (Array.isArray(rawFieldErrors)) {
+        for (const item of rawFieldErrors as unknown[]) {
+          if (typeof item !== 'object' || item === null) {
+            continue;
+          }
+          const { field, message } = item as { field?: unknown; message?: unknown };
+          if (typeof field === 'string' && typeof message === 'string') {
+            // keep the first message per field
+            fieldErrors[field] ??= message;
+          }
+        }
       }
+    
       return { status, code: data.code, message: data.message, fieldErrors };
     }
     return { status, message: GENERIC_MESSAGE, fieldErrors: {} };
