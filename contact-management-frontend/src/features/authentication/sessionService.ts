@@ -51,10 +51,17 @@ async function runRefresh(): Promise<AuthResponse> {
     tokenStorage.rotateRefreshToken(session.refreshToken);
     return session;
   
-    } catch (error: unknown) {
-    // Clear only for real authentication failures (401/403), and only if the stored token
-    // is still the one we used. Network errors and timeouts keep the session intact.
-    if (isAuthFailure(error) && tokenStorage.getRefreshToken() === usedToken) {
+      } catch (error: unknown) {
+    // Another tab or a newer sign-in replaced the stored token while this request was in flight.
+    // Do not treat the server's rejection of the old token as a session expiry.
+    if (error instanceof RefreshSupersededError) {
+      throw error;
+    }
+    if (tokenStorage.getRefreshToken() !== usedToken) {
+      throw new RefreshSupersededError();
+    }
+    // Clear only for real authentication failures (401/403); network errors keep the session.
+    if (isAuthFailure(error)) {
       tokenStorage.clear();
     }
     throw error;
