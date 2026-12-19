@@ -22,7 +22,17 @@ async function runRefresh(): Promise<AuthResponse> {
     throw new Error('No refresh token available');
   }
   try {
-    const session = await authApi.refresh(usedToken);
+        const session = await authApi.refresh(usedToken);
+    // Logout (or another tab) may have changed the stored token while the request was pending.
+    if (tokenStorage.getRefreshToken() !== usedToken) {
+      // Session ended: best-effort revoke of the rotated token so it cannot restore the session.
+      try {
+        await authApi.logout(session.refreshToken);
+      } catch {
+        // ignore, the server may be unreachable
+      }
+      throw new Error('Session changed during refresh');
+    }
     tokenStorage.setAccessToken(session.accessToken);
     tokenStorage.rotateRefreshToken(session.refreshToken);
     return session;
