@@ -39,16 +39,20 @@ export function installAuthInterceptors(): void {
       }
 
       config._retry = true;
-      try {
-        const session = await refreshSession();
-        config.headers.Authorization = `Bearer ${session.accessToken}`;
-        return await apiClient(config);
-            } catch (refreshError) {
-        if (!(refreshError instanceof RefreshSupersededError)) {
-          sessionEvents.emitExpired();
-        }
-        throw error;
-      }
+let session;
+try {
+  session = await refreshSession();
+} catch (refreshError) {
+  if (!(refreshError instanceof RefreshSupersededError)) {
+    sessionEvents.emitExpired();
+  }
+  throw error; // reject the original 401, as before
+}
+
+// Refresh succeeded: replay the request. If it fails, its own error reaches the caller
+// unchanged and no session-expired event is emitted.
+config.headers.Authorization = `Bearer ${session.accessToken}`;
+return apiClient(config);
     },
   );
 }
