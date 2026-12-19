@@ -98,16 +98,23 @@ export const tokenStorage = {
     }
   },
 
-  /** Replaces the refresh token in the tier it is currently read from (token rotation). */
-  rotateRefreshToken(token: string): void {
+    /**
+   * Replaces the refresh token in the tier it is currently read from (token rotation).
+   * Returns false, writing nothing, if the stored token is no longer `usedToken`
+   * (another tab stored a newer one).
+   */
+  rotateRefreshToken(token: string, usedToken: string): boolean {
     const selected = readSelected();
-    if (selected?.tier === 'memory') {
+    if (selected?.token !== usedToken) {
+      return false;
+    }
+    if (selected.tier === 'memory') {
       // Memory-only session: keep it memory-only, never promote it to persistent storage.
       memoryRefreshToken = token;
-      return;
+      return true;
     }
-    // Rotate in the tier the current token really lives in (default: session storage).
-    this.setRefreshToken(token, selected?.tier === 'local');
+    this.setRefreshToken(token, selected.tier === 'local');
+    return true;
   },
 
   clear(): void {

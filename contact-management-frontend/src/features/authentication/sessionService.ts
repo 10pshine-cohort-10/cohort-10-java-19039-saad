@@ -36,10 +36,10 @@ async function runRefresh(): Promise<AuthResponse> {
     throw new Error('No refresh token available');
   }
   try {
-        const session = await authApi.refresh(usedToken);
-    // Logout (or another tab) may have changed the stored token while the request was pending.
-    if (tokenStorage.getRefreshToken() !== usedToken) {
-      // Session ended: best-effort revoke of the rotated token so it cannot restore the session.
+            const session = await authApi.refresh(usedToken);
+    // Rotate first: returns false if logout or another tab changed the stored token.
+    if (!tokenStorage.rotateRefreshToken(session.refreshToken, usedToken)) {
+      // Superseded: revoke the rotated token best-effort so it cannot restore a session.
       try {
         await authApi.logout(session.refreshToken);
       } catch {
@@ -48,7 +48,6 @@ async function runRefresh(): Promise<AuthResponse> {
       throw new RefreshSupersededError();
     }
     tokenStorage.setAccessToken(session.accessToken);
-    tokenStorage.rotateRefreshToken(session.refreshToken);
     return session;
   
       } catch (error: unknown) {
