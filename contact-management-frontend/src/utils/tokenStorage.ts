@@ -2,12 +2,15 @@
  * Token handling.
  *  - The short-lived access token lives only in memory (never written to disk).
  *  - The refresh token is persisted: localStorage when "Remember me" is ticked, sessionStorage otherwise.
+ *  - If persisting fails (blocked or full storage), the refresh token is kept in memory so the
+ *    session lasts until the tab reloads.
  */
 const REFRESH_KEY = 'cms.refreshToken';
 
 type StoreName = 'local' | 'session';
 
 let accessToken: string | null = null;
+let memoryRefreshToken: string | null = null;
 
 /** Acquires a storage object inside a try, because merely reading window.localStorage can throw. */
 function getStore(name: StoreName): Storage | null {
@@ -26,11 +29,17 @@ function safeGet(name: StoreName, key: string): string | null {
   }
 }
 
-function safeSet(name: StoreName, key: string, value: string): void {
+/** Returns true only if the value was really written. */
+function safeSet(name: StoreName, key: string, value: string): boolean {
   try {
-    getStore(name)?.setItem(key, value);
+    const store = getStore(name);
+    if (!store) {
+      return false;
+    }
+    store.setItem(key, value);
+    return true;
   } catch {
-    // Storage may be unavailable (private mode / quota); the session then lasts until the tab reloads.
+    return false;
   }
 }
 
@@ -52,14 +61,25 @@ export const tokenStorage = {
   },
 
   getRefreshToken(): string | null {
-    return safeGet('local', REFRESH_KEY) ?? safeGet('session', REFRESH_KEY);
+    return safeGet('local', REFRESH_KEY) ?? safeGet('session', REFRESH_KEY) ?? memoryRefreshToken;
   },
 
   /** Stores a refresh token from a fresh sign-in, honouring the "Remember me" choice. */
   setRefreshToken(token: string, remember: boolean): void {
-    safeRemove('local', REFRESH_KEY);
-    safeRemove('session', REFRESH_KEY);
-    safeSet(remember ? 'local' : 'session', REFRESH_KEY, token);
+    const target: StoreName = remember ? 'local' : 'session';
+    const other: StoreName = remember ? 'session' : 'local';
+
+    if (safeSet(target, REFRESH_KEY, token)) {
+      // Persisted: drop the copy from the other store and from memory.
+      safeRemove(other, REFRESH_KEY);
+      memoryRefreshToken = null;
+    } else {
+      // Persistence failed: keep the old stored copies untouched is unsafe (they may be stale),
+      // so remove them and hold the new token in memory instead.
+      safeRemove('local', REFRESH_KEY);
+      safeRemove('session', REFRESH_KEY);
+      memoryRefreshToken = token;
+    }
   },
 
   /** Replaces the refresh token in whichever storage currently holds it (token rotation). */
@@ -70,6 +90,7 @@ export const tokenStorage = {
 
   clear(): void {
     accessToken = null;
+    memoryRefreshToken = null;
     safeRemove('local', REFRESH_KEY);
     safeRemove('session', REFRESH_KEY);
   },
