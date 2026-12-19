@@ -34,12 +34,67 @@ async function runRefresh(): Promise<AuthResponse> {
     throw error;
   }
 }
+const LOCK_KEY = 'cms.refreshLock';
+const LOCK_TTL_MS = 10_000; // a crashed tab can never block others longer than this
+const LOCK_WAIT_MS = 15_000;
+const LOCK_POLL_MS = 100;
+
+function readLease(): { owner: string; expires: number } | null {
+  try {
+    const raw = window.localStorage.getItem(LOCK_KEY);
+    return raw ? (JSON.parse(raw) as { owner: string; expires: number }) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Best-effort lease: write our id, then read it back to confirm we won. */
+function tryAcquireLease(owner: string): boolean {
+  try {
+    const current = readLease();
+    if (current && current.expires > Date.now()) {
+      return false;
+    }
+    window.localStorage.setItem(LOCK_KEY, JSON.stringify({ owner, expires: Date.now() + LOCK_TTL_MS }));
+    return readLease()?.owner === owner;
+  } catch {
+    return true; // storage blocked: coordination is impossible, so proceed
+  }
+}
+
+function releaseLease(owner: string): void {
+  try {
+    if (readLease()?.owner === owner) {
+      window.localStorage.removeItem(LOCK_KEY);
+    }
+  } catch {
+    // ignore
+  }
+}
+
+async function refreshWithLeaseLock(): Promise<AuthResponse> {
+  const owner = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  const deadline = Date.now() + LOCK_WAIT_MS;
+  while (!tryAcquireLease(owner)) {
+    if (Date.now() > deadline) {
+      break; // give up waiting; the lease TTL has expired by now anyway
+    }
+    await new Promise((resolve) => setTimeout(resolve, LOCK_POLL_MS));
+  }
+  try {
+    // runRefresh re-reads the stored token, so it uses the newest one
+    // if another tab refreshed while we were waiting.
+    return await runRefresh();
+  } finally {
+    releaseLease(owner);
+  }
+}
 
 function refreshAcrossTabs(): Promise<AuthResponse> {
   if (typeof navigator !== 'undefined' && 'locks' in navigator) {
     return navigator.locks.request('cms-refresh-session', runRefresh);
   }
-  return runRefresh(); // fallback for browsers without Web Locks
+    return refreshWithLeaseLock(); // fallback for browsers without Web Locks
 }
 
 export function refreshSession(): Promise<AuthResponse> {
