@@ -16,6 +16,13 @@ export function persistNewSession(session: AuthResponse, remember: boolean): voi
  * `inflightRefresh`, and across tabs through a Web Lock. The token is read only after the lock is held,
  * so a tab never submits a token that another tab has already consumed.
  */
+function isAuthFailure(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) {
+    return false;
+  }
+  const status = (error as { response?: { status?: number } }).response?.status;
+  return status === 401 || status === 403;
+}
 async function runRefresh(): Promise<AuthResponse> {
   const usedToken = tokenStorage.getRefreshToken(); // read AFTER acquiring the lock
   if (!usedToken) {
@@ -36,9 +43,11 @@ async function runRefresh(): Promise<AuthResponse> {
     tokenStorage.setAccessToken(session.accessToken);
     tokenStorage.rotateRefreshToken(session.refreshToken);
     return session;
-  } catch (error: unknown) {
-    // An older failure must not wipe a newer token saved by another tab.
-    if (tokenStorage.getRefreshToken() === usedToken) {
+  
+    } catch (error: unknown) {
+    // Clear only for real authentication failures (401/403), and only if the stored token
+    // is still the one we used. Network errors and timeouts keep the session intact.
+    if (isAuthFailure(error) && tokenStorage.getRefreshToken() === usedToken) {
       tokenStorage.clear();
     }
     throw error;
