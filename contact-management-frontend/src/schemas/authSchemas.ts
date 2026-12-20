@@ -59,7 +59,9 @@ export function isValidEmail(value: string): boolean {
   }
   const [local, domain] = parts;
     const lastDot = domain.lastIndexOf('.');
-  const domainLabelsOk = domain.split('.').every((label) => label.length > 0);
+  const domainLabelsOk = domain
+    .split('.')
+    .every((label) => label.length > 0 && !label.startsWith('-') && !label.endsWith('-'));
   return isValidLocalPart(local) && domainLabelsOk && lastDot > 0 && lastDot < domain.length - 1;
 }
 
