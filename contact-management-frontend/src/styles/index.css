@@ -43,8 +43,8 @@
   }
 
   :focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 3px rgba(163, 129, 62, 0.35);
+        outline: 3px solid rgba(163, 129, 62, 0.7);
+    outline-offset: 2px;
   }
 }
 
