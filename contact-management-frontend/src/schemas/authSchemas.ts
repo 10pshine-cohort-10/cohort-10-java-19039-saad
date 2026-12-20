@@ -12,6 +12,39 @@ export function normalizePhone(raw: string): string {
   return trimmed.startsWith('+') ? `+${digits}` : digits;
 }
 
+// One segment: a quoted string ("..." with escaped inner quotes/backslashes) or a plain atom
+// (no dots, quotes or spaces).
+const LOCAL_SEGMENT = /^(?:"(?:[^"\\]|\\.)*"|[^\s".]+)$/;
+
+/** Splits the local part on dots that are outside double quotes. */
+function splitLocalPart(local: string): string[] {
+  const segments: string[] = [];
+  let current = '';
+  let inQuotes = false;
+  for (let i = 0; i < local.length; i++) {
+    const ch = local.charAt(i);
+    if (ch === '\\' && inQuotes) {
+      current += ch + local.charAt(i + 1);
+      i++;
+    } else if (ch === '"') {
+      inQuotes = !inQuotes;
+      current += ch;
+    } else if (ch === '.' && !inQuotes) {
+      segments.push(current);
+      current = '';
+    } else {
+      current += ch;
+    }
+  }
+  segments.push(current);
+  return segments;
+}
+
+/** Each dot-separated segment must be a quoted string or a non-empty atom. */
+function isValidLocalPart(local: string): boolean {
+  return local.length > 0 && splitLocalPart(local).every((segment) => LOCAL_SEGMENT.test(segment));
+}
+
 /**
  * Same rule as the backend (one '@', no whitespace, a dot inside the domain), written without a
  * backtracking-prone regular expression.
@@ -26,10 +59,7 @@ export function isValidEmail(value: string): boolean {
   }
   const [local, domain] = parts;
   const lastDot = domain.lastIndexOf('.');
-  // Quoted local part: "..." where every inner quote or backslash is escaped (\" or \\)
-const isQuoted = /^"(?:[^"\\]|\\.)*"$/.test(local);
-const localIsValid = isQuoted || (!local.startsWith('.') && !local.endsWith('.') && !local.includes('..'));
-return local.length > 0 && localIsValid && lastDot > 0 && lastDot < domain.length - 1;
+  return isValidLocalPart(local) && lastDot > 0 && lastDot < domain.length - 1;
 }
 
 export const isValidPhone = (value: string): boolean => PHONE_PATTERN.test(normalizePhone(value));
