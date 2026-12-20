@@ -145,7 +145,6 @@ export function refreshSession(): Promise<AuthResponse> {
   return inflightRefresh;
 }
 
-/** Revokes the refresh token on the server (best effort) and wipes local credentials. */
 export async function endSession(): Promise<void> {
   const refreshToken = tokenStorage.getRefreshToken();
   try {
@@ -153,6 +152,10 @@ export async function endSession(): Promise<void> {
   } catch {
     // The server being unreachable must never trap the user in a signed-in state.
   } finally {
-    tokenStorage.clear();
+    // Clear only if the stored token is still the session we are logging out.
+    // If another tab signed in meanwhile, keep its credentials.
+    if (tokenStorage.getRefreshToken() === refreshToken) {
+      tokenStorage.clear();
+    }
   }
 }
