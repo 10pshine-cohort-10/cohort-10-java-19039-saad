@@ -116,7 +116,7 @@ export function MobileSidebar({ open, onClose }: MobileSidebarProps) {
 
       {/* Drawer */}
       <div className="fixed inset-y-0 left-0 flex max-w-full">
-        <div className="relative flex w-[260px] flex-col bg-white shadow-2xl">
+        <div className="relative flex w-[260px] flex-col overflow-y-auto overscroll-contain bg-white shadow-2xl">
           {/* Close button inside drawer header */}
           <div className="absolute right-3 top-4 z-10">
             <button
