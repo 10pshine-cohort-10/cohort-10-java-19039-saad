@@ -117,8 +117,8 @@ async function refreshWithLeaseLock(): Promise<AuthResponse> {
   const owner = `${Date.now()}-${createOwnerId()}`;
   const deadline = Date.now() + LOCK_WAIT_MS;
   while (!tryAcquireLease(owner)) {
-    if (Date.now() > deadline) {
-      break; // give up waiting; the lease TTL has expired by now anyway
+     if (Date.now() > deadline) {
+      throw new Error('Timed out waiting for the refresh lease'); // never refresh without the lease
     }
     await new Promise((resolve) => setTimeout(resolve, LOCK_POLL_MS));
   }
