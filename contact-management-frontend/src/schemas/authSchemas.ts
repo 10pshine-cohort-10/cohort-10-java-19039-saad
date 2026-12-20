@@ -14,7 +14,7 @@ export function normalizePhone(raw: string): string {
 
 // One segment: a quoted string ("..." with escaped inner quotes/backslashes) or a plain atom
 // (no dots, quotes or spaces).
-const LOCAL_SEGMENT = /^(?:"(?:[^"\\]|\\.)*"|[^\s".]+)$/;
+const LOCAL_SEGMENT = /^(?:"(?:[^"\\]|\\.)*"|[^\s",.]+)$/;
 
 /** Splits the local part on dots that are outside double quotes. */
 function splitLocalPart(local: string): string[] {
@@ -58,8 +58,9 @@ export function isValidEmail(value: string): boolean {
     return false;
   }
   const [local, domain] = parts;
-  const lastDot = domain.lastIndexOf('.');
-  return isValidLocalPart(local) && lastDot > 0 && lastDot < domain.length - 1;
+    const lastDot = domain.lastIndexOf('.');
+  const domainLabelsOk = domain.split('.').every((label) => label.length > 0);
+  return isValidLocalPart(local) && domainLabelsOk && lastDot > 0 && lastDot < domain.length - 1;
 }
 
 export const isValidPhone = (value: string): boolean => PHONE_PATTERN.test(normalizePhone(value));
