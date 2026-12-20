@@ -14,7 +14,7 @@ export function normalizePhone(raw: string): string {
 
 // One segment: a quoted string ("..." with escaped inner quotes/backslashes) or a plain atom
 // (no dots, quotes or spaces).
-const LOCAL_SEGMENT = /^(?:"(?:[^"\\]|\\.)*"|[^\s",.]+)$/;
+const LOCAL_SEGMENT = /^(?:"(?:[^"\\]|\\.)*"|[A-Za-z0-9!#$%&'*+/=?^_`{|}~\u0080-\uFFFF-]+)$/;
 
 /** Splits the local part on dots that are outside double quotes. */
 function splitLocalPart(local: string): string[] {
