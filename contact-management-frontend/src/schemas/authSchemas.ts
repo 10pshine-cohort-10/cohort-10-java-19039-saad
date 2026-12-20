@@ -45,10 +45,10 @@ export const PASSWORD_RULES = [
     label: 'At least 8 characters (max 72 bytes)',
     test: (v: string) => v.length >= 8 && v.length <= 72 && fitsPasswordByteLimit(v),
   },
-  { id: 'upper', label: 'One uppercase letter', test: (v: string) => /[A-Z]/.test(v) },
-  { id: 'lower', label: 'One lowercase letter', test: (v: string) => /[a-z]/.test(v) },
-  { id: 'digit', label: 'One number', test: (v: string) => /\d/.test(v) },
-  { id: 'symbol', label: 'One symbol', test: (v: string) => /[^A-Za-z0-9\s]/.test(v) },
+  { id: 'upper', label: 'One uppercase letter', test: (v: string) => /\p{Lu}/u.test(v) },
+  { id: 'lower', label: 'One lowercase letter', test: (v: string) => /\p{Ll}/u.test(v) },
+  { id: 'digit', label: 'One number', test: (v: string) => /\p{Nd}/u.test(v) },
+  { id: 'symbol', label: 'One symbol', test: (v: string) => /[^\p{Lu}\p{Ll}\p{Nd}\s]/u.test(v) },
 ] as const;
 
 export const passwordSchema = z
@@ -56,10 +56,10 @@ export const passwordSchema = z
   .min(1, 'Password is required')
   .min(8, 'Password must be at least 8 characters')
   .max(72, 'Password must be at most 72 characters')
-  .regex(/[A-Z]/, 'Include at least one uppercase letter')
-  .regex(/[a-z]/, 'Include at least one lowercase letter')
-  .regex(/\d/, 'Include at least one number')
-  .regex(/[^A-Za-z0-9\s]/, 'Include at least one symbol')
+  .regex(/\p{Lu}/u, 'Include at least one uppercase letter')
+  .regex(/\p{Ll}/u, 'Include at least one lowercase letter')
+  .regex(/\p{Nd}/u, 'Include at least one number')
+  .regex(/[^\p{Lu}\p{Ll}\p{Nd}\s]/u, 'Include at least one symbol')
   .refine(fitsPasswordByteLimit, {
     message: 'Password must be at most 72 bytes (accented or special characters count as more than one)',
   });
