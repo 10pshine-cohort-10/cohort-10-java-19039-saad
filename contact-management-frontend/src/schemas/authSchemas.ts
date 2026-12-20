@@ -26,7 +26,8 @@ export function isValidEmail(value: string): boolean {
   }
   const [local, domain] = parts;
   const lastDot = domain.lastIndexOf('.');
-  return local.length > 0 && lastDot > 0 && lastDot < domain.length - 1;
+  const localIsDotAtom = !local.startsWith('.') && !local.endsWith('.') && !local.includes('..');
+  return local.length > 0 && localIsDotAtom && lastDot > 0 && lastDot < domain.length - 1;
 }
 
 export const isValidPhone = (value: string): boolean => PHONE_PATTERN.test(normalizePhone(value));
