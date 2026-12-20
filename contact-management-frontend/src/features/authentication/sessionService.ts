@@ -147,15 +147,10 @@ export function refreshSession(): Promise<AuthResponse> {
 
 export async function endSession(): Promise<void> {
   const refreshToken = tokenStorage.getRefreshToken();
+  tokenStorage.clear(); // local sign-out happens immediately
   try {
     await authApi.logout(refreshToken);
   } catch {
     // The server being unreachable must never trap the user in a signed-in state.
-  } finally {
-    // Clear only if the stored token is still the session we are logging out.
-    // If another tab signed in meanwhile, keep its credentials.
-    if (tokenStorage.getRefreshToken() === refreshToken) {
-      tokenStorage.clear();
-    }
   }
 }
