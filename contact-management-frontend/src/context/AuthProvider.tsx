@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import toast from 'react-hot-toast';
 import { authApi } from '../features/authentication/authApi';
-import { endSession, persistNewSession, refreshSession } from '../features/authentication/sessionService';
+import { clearLocalSession, persistNewSession, refreshSession , revokeOnServer  } from '../features/authentication/sessionService';
 import type { LoginPayload, RegisterPayload, User } from '../types/api';
 import { sessionEvents } from '../utils/sessionEvents';
 import { tokenStorage } from '../utils/tokenStorage';
@@ -60,14 +60,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStatus('authenticated');
   }, []);
 
- const logout = useCallback(async () => {
-  try {
-    await endSession();
-  } finally {
-    // Always clear local auth state, even if endSession throws
-    setUser(null);
-    setStatus('unauthenticated');
-  }
+const logout = useCallback(async () => {
+  const refreshToken = clearLocalSession();
+  setUser(null);
+  setStatus('unauthenticated');
+  await revokeOnServer(refreshToken);
 }, []);
 
   const value = useMemo<AuthContextValue>(

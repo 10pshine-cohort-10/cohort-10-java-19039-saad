@@ -145,12 +145,23 @@ export function refreshSession(): Promise<AuthResponse> {
   return inflightRefresh;
 }
 
-export async function endSession(): Promise<void> {
+/** Clears local credentials immediately and returns the token that must still be revoked on the server. */
+export function clearLocalSession(): string | null {
   const refreshToken = tokenStorage.getRefreshToken();
-  tokenStorage.clear(); // local sign-out happens immediately
+  tokenStorage.clear();
+  return refreshToken;
+}
+
+/** Best-effort server-side revocation. Never throws. */
+export async function revokeOnServer(refreshToken: string | null): Promise<void> {
   try {
     await authApi.logout(refreshToken);
   } catch {
     // The server being unreachable must never trap the user in a signed-in state.
   }
+}
+
+/** Kept for existing callers: clear first, then revoke. */
+export async function endSession(): Promise<void> {
+  await revokeOnServer(clearLocalSession());
 }
