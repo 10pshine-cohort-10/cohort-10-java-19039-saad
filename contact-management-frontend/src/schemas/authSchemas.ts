@@ -26,7 +26,8 @@ export function isValidEmail(value: string): boolean {
   }
   const [local, domain] = parts;
   const lastDot = domain.lastIndexOf('.');
-  const isQuoted = local.length >= 2 && local.startsWith('"') && local.endsWith('"');
+  // Quoted local part: "..." where every inner quote or backslash is escaped (\" or \\)
+const isQuoted = /^"(?:[^"\\]|\\.)*"$/.test(local);
 const localIsValid = isQuoted || (!local.startsWith('.') && !local.endsWith('.') && !local.includes('..'));
 return local.length > 0 && localIsValid && lastDot > 0 && lastDot < domain.length - 1;
 }
