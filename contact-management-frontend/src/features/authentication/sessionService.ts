@@ -67,8 +67,8 @@ async function runRefresh(): Promise<AuthResponse> {
   }
 }
 const LOCK_KEY = 'cms.refreshLock';
-const LOCK_TTL_MS = 10_000; // a crashed tab can never block others longer than this
-const LOCK_WAIT_MS = 15_000;
+const LOCK_TTL_MS = 20_000; // must exceed the apiClient timeout (15 s), or a live refresh loses its lease
+const LOCK_WAIT_MS = 30_000; // must exceed LOCK_TTL_MS, or a waiter proceeds while the lease is held
 const LOCK_POLL_MS = 100;
 
 function readLease(): { owner: string; expires: number } | null {
@@ -103,9 +103,18 @@ function releaseLease(owner: string): void {
     // ignore
   }
 }
+/** Unique id for the lease owner; works even where crypto.randomUUID is unavailable. */
+function createOwnerId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
 
 async function refreshWithLeaseLock(): Promise<AuthResponse> {
-  const owner = `${Date.now()}-${crypto.randomUUID()}`;
+  const owner = `${Date.now()}-${createOwnerId()}`;
   const deadline = Date.now() + LOCK_WAIT_MS;
   while (!tryAcquireLease(owner)) {
     if (Date.now() > deadline) {
