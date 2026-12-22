@@ -1,0 +1,66 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+  --sand-base: #e2ca76;
+  --sand-soft: #f6ebc9;
+  --sand-panel: rgba(246, 235, 201, 0.92);
+  --charcoal: #212222;
+  --charcoal-soft: rgba(33, 34, 34, 0.7);
+  --white-soft: rgba(255, 255, 255, 0.36);
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    min-height: 100vh;
+    background-color: var(--sand-base);
+    background-image: radial-gradient(circle at top left, rgba(255, 255, 255, 0.38), transparent 30%),
+      radial-gradient(circle at bottom right, rgba(33, 34, 34, 0.08), transparent 30%);
+    color: var(--charcoal);
+    font-family: 'Inter', 'Segoe UI', sans-serif;
+  }
+
+  #root {
+    min-height: 100vh;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    color: var(--charcoal);
+    font-family: 'Fraunces', Georgia, serif;
+    letter-spacing: -0.04em;
+  }
+
+  :focus-visible {
+        outline: 3px solid rgba(163, 129, 62, 0.7);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .neo-card {
+    background: var(--sand-panel);
+    border: 1px solid rgba(33, 34, 34, 0.08);
+    border-radius: 28px;
+    color: var(--charcoal);
+    box-shadow: 10px 10px 24px rgba(33, 34, 34, 0.12), -10px -10px 24px rgba(255, 255, 255, 0.2);
+  }
+
+  .neo-panel {
+    background: rgba(249, 243, 228, 0.76);
+    border: 1px solid rgba(33, 34, 34, 0.08);
+    border-radius: 24px;
+    box-shadow: inset 6px 6px 12px rgba(33, 34, 34, 0.06), inset -6px -6px 12px rgba(255, 255, 255, 0.34);
+  }
+}
