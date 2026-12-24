@@ -1,6 +1,7 @@
 import { X } from 'lucide-react';
 import { useEffect, type ReactNode } from 'react';
 import { cn } from '../../utils/classNames';
+import { useId, useRef } from 'react';
 
 interface ModalProps {
   isOpen: boolean;
@@ -38,10 +39,71 @@ export function Modal({
     };
   }, [isOpen]);
 
+  const titleId = useId();
+const dialogRef = useRef<HTMLDivElement>(null);
+const onCloseRef = useRef(onClose);
+
+useEffect(() => {
+  onCloseRef.current = onClose;
+}, [onClose]);
+
+// Focus management: move focus in, trap Tab, close on Escape, restore focus on close
+useEffect(() => {
+  if (!isOpen) {
+    return;
+  }
+  const previouslyFocused = document.activeElement as HTMLElement | null;
+  const dialog = dialogRef.current;
+  const selector =
+    'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  const getFocusable = () => (dialog ? Array.from(dialog.querySelectorAll<HTMLElement>(selector)) : []);
+
+  (getFocusable()[0] ?? dialog)?.focus();
+
+  const handleKeyDown = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      onCloseRef.current();
+      return;
+    }
+    if (e.key !== 'Tab') {
+      return;
+    }
+    const focusable = getFocusable();
+    if (focusable.length === 0) {
+      e.preventDefault();
+      return;
+    }
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    const active = document.activeElement;
+    if (e.shiftKey && (active === first || !dialog?.contains(active))) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && (active === last || !dialog?.contains(active))) {
+      e.preventDefault();
+      first.focus();
+    }
+  };
+
+  document.addEventListener('keydown', handleKeyDown);
+  return () => {
+    document.removeEventListener('keydown', handleKeyDown);
+    previouslyFocused?.focus();
+  };
+}, [isOpen]);
+
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto" role="dialog" aria-modal="true">
+    <div
+  ref={dialogRef}
+  tabIndex={-1}
+  className="fixed inset-0 z-50 overflow-y-auto outline-none"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby={titleId}
+>
       {/* Backdrop */}
       <div
         className="fixed inset-0 bg-charcoal-900/60 backdrop-blur-sm transition-opacity"
