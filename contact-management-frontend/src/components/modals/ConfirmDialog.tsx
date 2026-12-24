@@ -26,7 +26,7 @@ export function ConfirmDialog({
   loading = false,
 }: ConfirmDialogProps) {
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={title} maxWidth="sm">
+    <Modal isOpen={isOpen} onClose={loading ? () => undefined : onClose} title={title} maxWidth="sm">
       <div className="space-y-4">
         <div className="flex items-start gap-3">
           {isDestructive && (
