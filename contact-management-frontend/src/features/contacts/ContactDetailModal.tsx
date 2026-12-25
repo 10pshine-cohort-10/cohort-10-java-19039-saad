@@ -35,20 +35,36 @@ export function ContactDetailModal({
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (isOpen && contactId) {
-      setLoading(true);
-      contactApi
-        .getContactById(contactId)
-        .then(setContact)
-        .catch((err) => {
-          toast.error(parseApiError(err).message);
-          onClose();
-        })
-        .finally(() => setLoading(false));
-    } else {
-      setContact(null);
-    }
-  }, [isOpen, contactId, onClose]);
+  if (!isOpen || !contactId) {
+    setContact(null);
+    return;
+  }
+
+  let active = true; // false ho jata hai jab contact ya open state badle
+  setLoading(true);
+  contactApi
+    .getContactById(contactId)
+    .then((data) => {
+      if (active) {
+        setContact(data);
+      }
+    })
+    .catch((err) => {
+      if (active) {
+        toast.error(parseApiError(err).message);
+        onClose();
+      }
+    })
+    .finally(() => {
+      if (active) {
+        setLoading(false);
+      }
+    });
+
+  return () => {
+    active = false;
+  };
+}, [isOpen, contactId, onClose]);
 
   if (!isOpen) return null;
 
