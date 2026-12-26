@@ -13,7 +13,7 @@ import { Button } from '../../components/common/Button';
 import { Modal } from '../../components/modals/Modal';
 import type { ContactDetail } from '../../types/api';
 import { parseApiError } from '../../utils/errors';
-import { formatDate, initials } from '../../utils/format';
+import { formatCalendarDate, formatDate, initials } from '../../utils/format';
 import { contactApi } from './contactApi';
 
 interface ContactDetailModalProps {
@@ -188,7 +188,7 @@ export function ContactDetailModal({
             {contact.birthday && (
               <div className="flex items-center gap-2">
                 <Calendar className="h-3.5 w-3.5 shrink-0 text-bronze-600" />
-                <span>Birthday: {formatDate(contact.birthday)}</span>
+                <span>Birthday: {formatCalendarDate(contact.birthday)}</span>
               </div>
             )}
 
