@@ -160,7 +160,7 @@ export function ContactDetailModal({
 
           {/* Extra Details */}
           <div className="space-y-3 rounded-xl bg-sand-50/70 p-4 text-xs text-charcoal-600">
-            {contact.address && (
+                        {[contact.address, contact.city, contact.state, contact.postalCode, contact.country].some(Boolean) && (
               <div className="flex items-start gap-2">
                 <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-bronze-600" />
                 <span>
