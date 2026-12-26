@@ -40,7 +40,7 @@ export function ContactDetailModal({
     return;
   }
 
-  let active = true; // false ho jata hai jab contact ya open state badle
+  let active = true; 
   setLoading(true);
   contactApi
     .getContactById(contactId)
