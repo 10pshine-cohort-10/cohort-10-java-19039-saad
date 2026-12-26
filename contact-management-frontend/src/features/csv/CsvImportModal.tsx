@@ -6,12 +6,13 @@ import {
   UploadCloud,
   X,
 } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Button } from '../../components/common/Button';
 import { Modal } from '../../components/modals/Modal';
 import { parseApiError } from '../../utils/errors';
 import { csvApi, type CsvImportSummary } from './csvApi';
+
 
 interface CsvImportModalProps {
   isOpen: boolean;
@@ -19,17 +20,25 @@ interface CsvImportModalProps {
   onSuccess: () => void;
 }
 
+
 export function CsvImportModal({ isOpen, onClose, onSuccess }: CsvImportModalProps) {
   const [file, setFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [summary, setSummary] = useState<CsvImportSummary | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // Har close/reset par badalta hai, taake purani import ka result naye form ko na chhue
+  const sessionRef = useRef(0);
 
   const resetState = () => {
+    sessionRef.current += 1;
     setFile(null);
     setSummary(null);
     setIsUploading(false);
   };
+
+useEffect(() => {
+  sessionRef.current += 1;
+}, [isOpen]);
 
   const handleClose = () => {
     resetState();
@@ -75,25 +84,24 @@ export function CsvImportModal({ isOpen, onClose, onSuccess }: CsvImportModalPro
 
   const handleImport = async () => {
     if (!file) return;
-    setIsUploading(true);
-    try {
-      const result = await csvApi.importCsv(file);
-      setSummary(result);
-      if (result.importedRows > 0) {
-        toast.success(`Successfully imported ${result.importedRows} contacts.`);
-        onSuccess();
-      } else if (result.failedRows > 0) {
-        toast.error('Could not import rows due to validation errors.');
-      } else if (result.duplicateRows > 0) {
-        toast('All rows were recognized as existing duplicate contacts.');
-      }
-    } catch (err) {
-      toast.error(parseApiError(err).message);
-    } finally {
-      setIsUploading(false);
-    }
-  };
-
+    const session = sessionRef.current; // function ke shuru mein
+setIsUploading(true);
+try {
+  const result = await csvApi.importCsv(file);
+  onSuccess();
+  if (session === sessionRef.current) {
+    setSummary(result);
+  }
+} catch (err) {
+  if (session === sessionRef.current) {
+    toast.error(parseApiError(err).message);
+  }
+} finally {
+  if (session === sessionRef.current) {
+    setIsUploading(false);
+  }
+}
+};
   const handleDownloadTemplate = async () => {
     try {
       await csvApi.downloadTemplate();
@@ -288,4 +296,4 @@ export function CsvImportModal({ isOpen, onClose, onSuccess }: CsvImportModalPro
       </div>
     </Modal>
   );
-}
+  }
