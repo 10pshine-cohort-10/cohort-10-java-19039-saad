@@ -13,7 +13,7 @@ import { Button } from '../../components/common/Button';
 import { Modal } from '../../components/modals/Modal';
 import type { ContactDetail } from '../../types/api';
 import { parseApiError } from '../../utils/errors';
-import { formatCalendarDate, formatDate, initials } from '../../utils/format';
+import { formatDate, initials } from '../../utils/format';
 import { contactApi } from './contactApi';
 
 interface ContactDetailModalProps {
@@ -35,36 +35,20 @@ export function ContactDetailModal({
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-  if (!isOpen || !contactId) {
-    setContact(null);
-    return;
-  }
-
-  let active = true; 
-  setLoading(true);
-  contactApi
-    .getContactById(contactId)
-    .then((data) => {
-      if (active) {
-        setContact(data);
-      }
-    })
-    .catch((err) => {
-      if (active) {
-        toast.error(parseApiError(err).message);
-        onClose();
-      }
-    })
-    .finally(() => {
-      if (active) {
-        setLoading(false);
-      }
-    });
-
-  return () => {
-    active = false;
-  };
-}, [isOpen, contactId, onClose]);
+    if (isOpen && contactId) {
+      setLoading(true);
+      contactApi
+        .getContactById(contactId)
+        .then(setContact)
+        .catch((err) => {
+          toast.error(parseApiError(err).message);
+          onClose();
+        })
+        .finally(() => setLoading(false));
+    } else {
+      setContact(null);
+    }
+  }, [isOpen, contactId, onClose]);
 
   if (!isOpen) return null;
 
@@ -160,7 +144,7 @@ export function ContactDetailModal({
 
           {/* Extra Details */}
           <div className="space-y-3 rounded-xl bg-sand-50/70 p-4 text-xs text-charcoal-600">
-                        {[contact.address, contact.city, contact.state, contact.postalCode, contact.country].some(Boolean) && (
+            {contact.address && (
               <div className="flex items-start gap-2">
                 <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-bronze-600" />
                 <span>
@@ -188,7 +172,7 @@ export function ContactDetailModal({
             {contact.birthday && (
               <div className="flex items-center gap-2">
                 <Calendar className="h-3.5 w-3.5 shrink-0 text-bronze-600" />
-                <span>Birthday: {formatCalendarDate(contact.birthday)}</span>
+                <span>Birthday: {formatDate(contact.birthday)}</span>
               </div>
             )}
 

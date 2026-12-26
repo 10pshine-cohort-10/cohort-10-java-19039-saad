@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Plus, Trash2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+// FIX 1 + FIX 2: useRef added for the latest-onClose ref and the form-session counter
+import { useEffect, useRef, useState } from 'react';
 import { useFieldArray, useForm } from 'react-hook-form';
 import toast from 'react-hot-toast';
 import { Button } from '../../components/common/Button';
@@ -17,6 +18,8 @@ interface ContactFormModalProps {
   onSuccess: () => void;
   contactId?: number | null;
 }
+
+type LoadedContact = Awaited<ReturnType<typeof contactApi.getContactById>>;
 
 const DEFAULT_VALUES: ContactFormValues = {
   firstName: '',
@@ -37,6 +40,36 @@ const DEFAULT_VALUES: ContactFormValues = {
   phoneNumbers: [{ phoneNumber: '', label: 'WORK', isPrimary: true }],
 };
 
+/** Maps a loaded contact to form values (kept outside the component to keep it simple). */
+function toFormValues(contact: LoadedContact): ContactFormValues {
+  return {
+    firstName: contact.firstName,
+    lastName: contact.lastName,
+    title: contact.title || '',
+    company: contact.company || '',
+    jobPosition: contact.jobPosition || '',
+    notes: contact.notes || '',
+    avatarUrl: contact.avatarUrl || '',
+    website: contact.website || '',
+    address: contact.address || '',
+    city: contact.city || '',
+    state: contact.state || '',
+    country: contact.country || '',
+    postalCode: contact.postalCode || '',
+    birthday: contact.birthday || '',
+    emails: contact.emails.map((e) => ({
+      email: e.email,
+      label: e.label,
+      isPrimary: e.isPrimary,
+    })),
+    phoneNumbers: contact.phoneNumbers.map((p) => ({
+      phoneNumber: p.phoneNumber,
+      label: p.label,
+      isPrimary: p.isPrimary,
+    })),
+  };
+}
+
 export function ContactFormModal({
   isOpen,
   onClose,
@@ -45,6 +78,15 @@ export function ContactFormModal({
 }: ContactFormModalProps) {
   const isEdit = Boolean(contactId);
   const [loadingInitial, setLoadingInitial] = useState(false);
+
+  // FIX 1: always holds the latest onClose, so effects never depend on its identity
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  // FIX 2: form-session counter, bumped whenever the form opens/closes or the contact changes
+  const sessionRef = useRef(0);
 
   const {
     register,
@@ -80,52 +122,48 @@ export function ContactFormModal({
   const watchedEmails = watch('emails');
   const watchedPhones = watch('phoneNumbers');
 
+  // FIX 2: start a new session whenever the open state or the selected contact changes.
+  // Declared BEFORE the load effect so the counter is already bumped when a load starts.
   useEffect(() => {
-    if (isOpen && contactId) {
-      setLoadingInitial(true);
-      contactApi
-        .getContactById(contactId)
-        .then((contact) => {
-          reset({
-            firstName: contact.firstName,
-            lastName: contact.lastName,
-            title: contact.title || '',
-            company: contact.company || '',
-            jobPosition: contact.jobPosition || '',
-            notes: contact.notes || '',
-            avatarUrl: contact.avatarUrl || '',
-            website: contact.website || '',
-            address: contact.address || '',
-            city: contact.city || '',
-            state: contact.state || '',
-            country: contact.country || '',
-            postalCode: contact.postalCode || '',
-            birthday: contact.birthday || '',
-            emails: contact.emails.length > 0
-              ? contact.emails.map((e) => ({
-                  email: e.email,
-                  label: e.label,
-                  isPrimary: e.isPrimary,
-                }))
-              : [{ email: '', label: 'WORK', isPrimary: true }],
-            phoneNumbers: contact.phoneNumbers.length > 0
-              ? contact.phoneNumbers.map((p) => ({
-                  phoneNumber: p.phoneNumber,
-                  label: p.label,
-                  isPrimary: p.isPrimary,
-                }))
-              : [{ phoneNumber: '', label: 'WORK', isPrimary: true }],
-          });
-        })
-        .catch((err) => {
-          toast.error(parseApiError(err).message);
-          onClose();
-        })
-        .finally(() => setLoadingInitial(false));
-    } else if (isOpen && !contactId) {
-      reset(DEFAULT_VALUES);
+    sessionRef.current += 1;
+  }, [isOpen, contactId]);
+
+  // FIX 1 + FIX 2: loads/resets only when isOpen or contactId changes (onClose is NOT a
+  // dependency anymore), and a late response from an earlier session is ignored.
+  useEffect(() => {
+    if (!isOpen) {
+      return;
     }
-  }, [isOpen, contactId, reset, onClose]);
+    if (!contactId) {
+      reset(DEFAULT_VALUES);
+      return;
+    }
+
+    let active = true; // becomes false when the form closes or another contact is opened
+    setLoadingInitial(true);
+    contactApi
+      .getContactById(contactId)
+      .then((contact) => {
+        if (active) {
+          reset(toFormValues(contact));
+        }
+      })
+      .catch((err) => {
+        if (active) {
+          toast.error(parseApiError(err).message);
+          onCloseRef.current();
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setLoadingInitial(false);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [isOpen, contactId, reset]);
 
   const setPrimaryEmail = (indexToPrimary: number) => {
     watchedEmails.forEach((_, idx) => {
@@ -140,6 +178,8 @@ export function ContactFormModal({
   };
 
   const onSubmit = async (values: ContactFormValues) => {
+    // FIX 2: remember which form session this save belongs to
+    const session = sessionRef.current;
     try {
       // Filter out empty emails or phones
       const payload: CreateContactPayload = {
@@ -181,10 +221,16 @@ export function ContactFormModal({
         toast.success('Contact created successfully');
       }
 
+      // The list refresh always happens after a successful save...
       onSuccess();
-      onClose();
+      // ...but only close the form if it is still the same session (not a newly opened one)
+      if (session === sessionRef.current) {
+        onCloseRef.current();
+      }
     } catch (err) {
-      toast.error(parseApiError(err).message);
+      if (session === sessionRef.current) {
+        toast.error(parseApiError(err).message);
+      }
     }
   };
 
@@ -256,6 +302,7 @@ export function ContactFormModal({
                     <input
                       type="email"
                       placeholder="name@domain.com"
+                      aria-label={`Email address ${index + 1}`}
                       className="w-full rounded-lg border border-sand-300 bg-white px-3 py-2 text-sm text-charcoal-800 placeholder:text-charcoal-400 focus:border-bronze-500 focus:outline-none focus:ring-1 focus:ring-bronze-500"
                       {...register(`emails.${index}.email`)}
                     />
@@ -264,7 +311,9 @@ export function ContactFormModal({
                     )}
                   </div>
 
+                  {/* FIX 3: accessible name that identifies the contact method and the row */}
                   <select
+                    aria-label={`Label for email ${index + 1}`}
                     className="rounded-lg border border-sand-300 bg-white px-2.5 py-2 text-xs font-medium text-charcoal-700 focus:outline-none"
                     {...register(`emails.${index}.label`)}
                   >
@@ -284,16 +333,16 @@ export function ContactFormModal({
                     Primary
                   </label>
 
-                  {emailFields.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() => removeEmail(index)}
-                      className="grid h-8 w-8 place-items-center rounded-lg text-charcoal-400 hover:bg-sand-200 hover:text-danger-600"
-                      title="Remove email"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  )}
+                  {/* FIX 4: the remove button is always available, including for the last row */}
+                  <button
+                    type="button"
+                    onClick={() => removeEmail(index)}
+                    className="grid h-8 w-8 place-items-center rounded-lg text-charcoal-400 hover:bg-sand-200 hover:text-danger-600"
+                    title="Remove email"
+                    aria-label={`Remove email ${index + 1}`}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
                 </div>
               ))}
             </div>
@@ -322,6 +371,7 @@ export function ContactFormModal({
                     <input
                       type="tel"
                       placeholder="+1 555 123 4567"
+                      aria-label={`Phone number ${index + 1}`}
                       className="w-full rounded-lg border border-sand-300 bg-white px-3 py-2 text-sm text-charcoal-800 placeholder:text-charcoal-400 focus:border-bronze-500 focus:outline-none focus:ring-1 focus:ring-bronze-500"
                       {...register(`phoneNumbers.${index}.phoneNumber`)}
                     />
@@ -330,7 +380,9 @@ export function ContactFormModal({
                     )}
                   </div>
 
+                  {/* FIX 3: accessible name that identifies the contact method and the row */}
                   <select
+                    aria-label={`Label for phone ${index + 1}`}
                     className="rounded-lg border border-sand-300 bg-white px-2.5 py-2 text-xs font-medium text-charcoal-700 focus:outline-none"
                     {...register(`phoneNumbers.${index}.label`)}
                   >
@@ -352,16 +404,16 @@ export function ContactFormModal({
                     Primary
                   </label>
 
-                  {phoneFields.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() => removePhone(index)}
-                      className="grid h-8 w-8 place-items-center rounded-lg text-charcoal-400 hover:bg-sand-200 hover:text-danger-600"
-                      title="Remove phone"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  )}
+                  {/* FIX 4: the remove button is always available, including for the last row */}
+                  <button
+                    type="button"
+                    onClick={() => removePhone(index)}
+                    className="grid h-8 w-8 place-items-center rounded-lg text-charcoal-400 hover:bg-sand-200 hover:text-danger-600"
+                    title="Remove phone"
+                    aria-label={`Remove phone ${index + 1}`}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
                 </div>
               ))}
             </div>
@@ -372,20 +424,52 @@ export function ContactFormModal({
             <h4 className="text-xs font-semibold uppercase tracking-wider text-bronze-600">
               Address & Details
             </h4>
+            {/* FIX 5: every field now shows its own validation error */}
             <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-3">
               <div className="sm:col-span-3">
                 <TextField
                   label="Street Address"
                   placeholder="e.g. 742 Evergreen Terrace"
+                  error={errors.address?.message}
                   {...register('address')}
                 />
               </div>
-              <TextField label="City" placeholder="Springfield" {...register('city')} />
-              <TextField label="State / Province" placeholder="IL" {...register('state')} />
-              <TextField label="Postal Code" placeholder="62704" {...register('postalCode')} />
-              <TextField label="Country" placeholder="United States" {...register('country')} />
-              <TextField label="Website" placeholder="https://example.com" {...register('website')} />
-              <TextField label="Birthday" type="date" {...register('birthday')} />
+              <TextField
+                label="City"
+                placeholder="Springfield"
+                error={errors.city?.message}
+                {...register('city')}
+              />
+              <TextField
+                label="State / Province"
+                placeholder="IL"
+                error={errors.state?.message}
+                {...register('state')}
+              />
+              <TextField
+                label="Postal Code"
+                placeholder="62704"
+                error={errors.postalCode?.message}
+                {...register('postalCode')}
+              />
+              <TextField
+                label="Country"
+                placeholder="United States"
+                error={errors.country?.message}
+                {...register('country')}
+              />
+              <TextField
+                label="Website"
+                placeholder="https://example.com"
+                error={errors.website?.message}
+                {...register('website')}
+              />
+              <TextField
+                label="Birthday"
+                type="date"
+                error={errors.birthday?.message}
+                {...register('birthday')}
+              />
             </div>
 
             <div className="mt-4">
