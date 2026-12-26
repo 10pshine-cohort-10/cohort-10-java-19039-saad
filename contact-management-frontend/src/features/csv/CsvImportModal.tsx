@@ -163,41 +163,45 @@ try {
               onChange={handleFileChange}
               className="hidden"
             />
-            <div
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={handleDrop}
-              onClick={() => fileInputRef.current?.click()}
-              className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-sand-300 bg-sand-50/40 px-6 py-10 text-center transition hover:border-bronze-500 hover:bg-sand-50"
-            >
-              <div className="grid h-12 w-12 place-items-center rounded-xl bg-sand-200 text-charcoal-700">
-                <UploadCloud className="h-6 w-6 text-bronze-600" />
-              </div>
-              <p className="mt-3 text-sm font-medium text-charcoal-800">
-                Click to browse or drag and drop your CSV
-              </p>
-              <p className="mt-1 text-xs text-charcoal-400">
-                Standard UTF-8 CSV, up to 2 MB (max 5,000 rows)
-              </p>
+          <div
+  onDragOver={(e) => e.preventDefault()}
+  onDrop={handleDrop}
+  className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-sand-300 bg-sand-50/40 px-6 py-10 text-center transition hover:border-bronze-500 hover:bg-sand-50"
+>
+  {/* Native button: keyboard users can focus it and press Enter or Space */}
+  <button
+    type="button"
+    onClick={() => fileInputRef.current?.click()}
+    className="flex w-full cursor-pointer flex-col items-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bronze-500"
+  >
+    <span className="grid h-12 w-12 place-items-center rounded-xl bg-sand-200 text-charcoal-700">
+      <UploadCloud className="h-6 w-6 text-bronze-600" />
+    </span>
+    <span className="mt-3 block text-sm font-medium text-charcoal-800">
+      Click to browse or drag and drop your CSV
+    </span>
+    <span className="mt-1 block text-xs text-charcoal-400">
+      Standard UTF-8 CSV, up to 2 MB (max 5,000 rows)
+    </span>
+  </button>
 
-              {file && (
-                <div className="mt-4 flex items-center gap-2 rounded-lg bg-white px-3 py-1.5 shadow-sm border border-sand-200 text-xs font-medium text-charcoal-800">
-                  <FileText className="h-4 w-4 text-bronze-600" />
-                  <span>{file.name} ({(file.size / 1024).toFixed(1)} KB)</span>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setFile(null);
-                    }}
-                    className="ml-1 text-charcoal-400 hover:text-danger-600"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
+  {file && (
+    <div className="mt-4 flex items-center gap-2 rounded-lg border border-sand-200 bg-white px-3 py-1.5 text-xs font-medium text-charcoal-800 shadow-sm">
+      <FileText className="h-4 w-4 text-bronze-600" />
+      <span>{file.name} ({(file.size / 1024).toFixed(1)} KB)</span>
+      <button
+        type="button"
+        onClick={() => setFile(null)}
+        aria-label="Remove selected file"
+        className="ml-1 text-charcoal-400 hover:text-danger-600"
+      >
+        <X className="h-3.5 w-3.5" />
+      </button>
+    </div>
+  )}
+</div>
+</div>
+)}
 
         {/* Import Results Summary */}
         {summary && (
