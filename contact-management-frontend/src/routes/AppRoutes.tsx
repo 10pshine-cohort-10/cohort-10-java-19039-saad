@@ -5,6 +5,8 @@ import RegisterPage from '../pages/auth/RegisterPage';
 import NotFoundPage from '../pages/NotFoundPage';
 import { ProtectedRoute } from './ProtectedRoute';
 import { PublicOnlyRoute } from './PublicOnlyRoute';
+import ContactsPage from '../pages/contacts/ContactsPage';
+import DashboardPage from '../pages/dashboard/DashboardPage';
 
 // Placeholder until the dashboard, contacts and profile pages arrive in the next PRs.
 function ComingSoon({ title }: Readonly<{ title: string }>) {
@@ -25,8 +27,8 @@ export function AppRoutes() {
       {/* Protected routes wrapped in AppLayout */}
       <Route element={<ProtectedRoute />}>
         <Route element={<AppLayout />}>
-          <Route path="/dashboard" element={<ComingSoon title="Dashboard" />} />
-          <Route path="/contacts" element={<ComingSoon title="Contacts" />} />
+          <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/contacts" element={<ContactsPage />} />
           <Route path="/profile" element={<ComingSoon title="Profile" />} />
         </Route>
       </Route>
