@@ -13,7 +13,7 @@ import {
   Upload,
   Users,
 } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Button } from '../../components/common/Button';
 import { EmptyState } from '../../components/common/EmptyState';
@@ -38,7 +38,79 @@ interface ListActions {
   onDelete: (target: DeleteTarget) => void;
 }
 
+interface ListQuery {
+  page: number;
+  pageSize: number;
+  query: string;
+  sort: string;
+}
+
 const fullName = (contact: ContactSummary) => `${contact.firstName} ${contact.lastName}`;
+
+/**
+ * Loads the contact list. Only the LATEST request may update rows, totals, errors or loading
+ * (older, slower responses are ignored). If a delete empties the last page, the page is moved back.
+ */
+function useContactList({ page, pageSize, query, sort }: ListQuery, onPageOverflow: (page: number) => void) {
+  const [contacts, setContacts] = useState<ContactSummary[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [totalPages, setTotalPages] = useState(0);
+  const [totalElements, setTotalElements] = useState(0);
+
+  const requestRef = useRef(0);
+  const onOverflowRef = useRef(onPageOverflow);
+  useEffect(() => {
+    onOverflowRef.current = onPageOverflow;
+  }, [onPageOverflow]);
+
+  // Invalidate any pending request when the page unmounts
+  useEffect(() => {
+    return () => {
+      requestRef.current += 1;
+    };
+  }, []);
+
+  const load = useCallback(async () => {
+    requestRef.current += 1;
+    const requestId = requestRef.current;
+    const isLatest = () => requestId === requestRef.current;
+
+    setLoading(true);
+    try {
+      const data = await contactApi.getContacts({
+        page,
+        size: pageSize,
+        query: query || undefined,
+        sort,
+      });
+      if (!isLatest()) {
+        return;
+      }
+      // A delete emptied the last page: go back one page; the effect below reloads
+      if (data.content.length === 0 && data.totalPages > 0 && page >= data.totalPages) {
+        onOverflowRef.current(data.totalPages - 1);
+        return;
+      }
+      setContacts(data.content);
+      setTotalPages(data.totalPages);
+      setTotalElements(data.totalElements);
+    } catch (err) {
+      if (isLatest()) {
+        toast.error(parseApiError(err).message);
+      }
+    } finally {
+      if (isLatest()) {
+        setLoading(false);
+      }
+    }
+  }, [page, pageSize, query, sort]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  return { contacts, loading, totalPages, totalElements, reload: load };
+}
 
 function LoadingSkeleton() {
   return (
@@ -83,6 +155,9 @@ function EmptyContacts({ searchQuery, onClearSearch, onCreate }: Readonly<EmptyC
   );
 }
 
+const NAME_BUTTON_CLASS =
+  'text-left font-medium text-charcoal-900 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bronze-500 rounded';
+
 function ContactsTable({
   contacts,
   actions,
@@ -113,7 +188,17 @@ function ContactsTable({
                       {initials(contact.firstName, contact.lastName)}
                     </span>
                     <div>
-                      <p className="font-medium text-charcoal-900">{fullName(contact)}</p>
+                      {/* Keyboard-operable way to open the profile */}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          actions.onOpen(contact.id);
+                        }}
+                        className={NAME_BUTTON_CLASS}
+                      >
+                        {fullName(contact)}
+                      </button>
                       <p className="text-xs text-charcoal-400">Added {formatDate(contact.createdAt)}</p>
                     </div>
                   </div>
@@ -156,6 +241,7 @@ function ContactsTable({
                       onClick={() => actions.onEdit(contact.id)}
                       className="grid h-8 w-8 place-items-center rounded-lg text-charcoal-400 hover:bg-sand-100 hover:text-charcoal-700"
                       title="Edit"
+                      aria-label={`Edit ${fullName(contact)}`}
                     >
                       <Pencil className="h-4 w-4" />
                     </button>
@@ -164,6 +250,7 @@ function ContactsTable({
                       onClick={() => actions.onDelete({ id: contact.id, name: fullName(contact) })}
                       className="grid h-8 w-8 place-items-center rounded-lg text-charcoal-400 hover:bg-danger-50 hover:text-danger-600"
                       title="Delete"
+                      aria-label={`Delete ${fullName(contact)}`}
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -199,6 +286,7 @@ function ContactsCards({
                 <button
                   type="button"
                   onClick={() => actions.onEdit(contact.id)}
+                  aria-label={`Edit ${fullName(contact)}`}
                   className="grid h-8 w-8 place-items-center rounded-lg text-charcoal-400 hover:bg-sand-100 hover:text-charcoal-700"
                 >
                   <Pencil className="h-4 w-4" />
@@ -206,6 +294,7 @@ function ContactsCards({
                 <button
                   type="button"
                   onClick={() => actions.onDelete({ id: contact.id, name: fullName(contact) })}
+                  aria-label={`Delete ${fullName(contact)}`}
                   className="grid h-8 w-8 place-items-center rounded-lg text-charcoal-400 hover:bg-danger-50 hover:text-danger-600"
                 >
                   <Trash2 className="h-4 w-4" />
@@ -214,7 +303,17 @@ function ContactsCards({
             </div>
 
             <h3 className="mt-4 font-display text-lg font-medium text-charcoal-900">
-              {fullName(contact)}
+              {/* Keyboard-operable way to open the profile */}
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  actions.onOpen(contact.id);
+                }}
+                className={NAME_BUTTON_CLASS}
+              >
+                {fullName(contact)}
+              </button>
             </h3>
             <p className="text-xs text-charcoal-500">
               {[contact.title, contact.company].filter(Boolean).join(' • ') || 'No affiliation'}
@@ -285,18 +384,19 @@ function viewButtonClass(active: boolean): string {
 }
 
 export default function ContactsPage() {
-  const [contacts, setContacts] = useState<ContactSummary[]>([]);
-  const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(10);
-  const [totalPages, setTotalPages] = useState(0);
-  const [totalElements, setTotalElements] = useState(0);
 
   // Filters & Search
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [sortField, setSortField] = useState('createdAt,desc');
   const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
+
+  const { contacts, loading, totalPages, totalElements, reload } = useContactList(
+    { page, pageSize, query: debouncedQuery, sort: sortField },
+    setPage,
+  );
 
   // Modals state
   const [formModalOpen, setFormModalOpen] = useState(false);
@@ -334,29 +434,6 @@ export default function ContactsPage() {
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
-  const loadContacts = useCallback(async () => {
-    setLoading(true);
-    try {
-      const data = await contactApi.getContacts({
-        page,
-        size: pageSize,
-        query: debouncedQuery || undefined,
-        sort: sortField,
-      });
-      setContacts(data.content);
-      setTotalPages(data.totalPages);
-      setTotalElements(data.totalElements);
-    } catch (err) {
-      toast.error(parseApiError(err).message);
-    } finally {
-      setLoading(false);
-    }
-  }, [page, pageSize, debouncedQuery, sortField]);
-
-  useEffect(() => {
-    loadContacts();
-  }, [loadContacts]);
-
   const handleOpenCreate = () => {
     setEditingContactId(null);
     setFormModalOpen(true);
@@ -385,7 +462,8 @@ export default function ContactsPage() {
       toast.success('Contact deleted successfully');
       setDeleteConfirmOpen(false);
       setDeletingContact(null);
-      loadContacts();
+      // If this emptied the last page, the list hook moves back one page automatically
+      void reload();
     } catch (err) {
       toast.error(parseApiError(err).message);
     } finally {
@@ -444,6 +522,7 @@ export default function ContactsPage() {
           <input
             type="text"
             placeholder="Search by name, company, email, or phone..."
+            aria-label="Search contacts"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full rounded-2xl border border-[#212222]/10 bg-[#f7eed5] py-2.5 pl-10 pr-4 text-sm text-[#212222] placeholder:text-[#676868] focus:border-[#a3813e] focus:outline-none focus:ring-2 focus:ring-[#a3813e]/25"
@@ -454,6 +533,7 @@ export default function ContactsPage() {
         <div className="flex flex-wrap items-center gap-2">
           {/* Sort selector */}
           <select
+            aria-label="Sort contacts"
             value={sortField}
             onChange={(e) => {
               setSortField(e.target.value);
@@ -507,6 +587,7 @@ export default function ContactsPage() {
           <div className="flex items-center gap-2 text-xs text-charcoal-500">
             <span>Show</span>
             <select
+              aria-label="Contacts per page"
               value={pageSize}
               onChange={(e) => {
                 setPageSize(Number(e.target.value));
@@ -547,7 +628,7 @@ export default function ContactsPage() {
         isOpen={formModalOpen}
         contactId={editingContactId}
         onClose={() => setFormModalOpen(false)}
-        onSuccess={loadContacts}
+        onSuccess={() => void reload()}
       />
 
       {/* Contact Profile Detail Modal */}
@@ -580,7 +661,7 @@ export default function ContactsPage() {
       <CsvImportModal
         isOpen={csvModalOpen}
         onClose={() => setCsvModalOpen(false)}
-        onSuccess={loadContacts}
+        onSuccess={() => void reload()}
       />
     </div>
   );
