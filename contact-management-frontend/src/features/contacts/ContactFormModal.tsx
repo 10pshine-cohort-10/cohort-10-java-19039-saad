@@ -136,6 +136,7 @@ export function ContactFormModal({
     }
     if (!contactId) {
       reset(DEFAULT_VALUES);
+      setLoadingInitial(false);
       return;
     }
 
