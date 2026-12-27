@@ -16,6 +16,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { Alert } from '../../components/common/Alert';
 import { Button } from '../../components/common/Button';
 import { EmptyState } from '../../components/common/EmptyState';
 import { ConfirmDialog } from '../../components/modals/ConfirmDialog';
@@ -62,6 +63,7 @@ function useContactList({ page, pageSize, query, sort }: ListQuery, onPageOverfl
   const [loading, setLoading] = useState(true);
   const [totalPages, setTotalPages] = useState(0);
   const [totalElements, setTotalElements] = useState(0);
+  const [error, setError] = useState<string | null>(null);
 
   const requestRef = useRef(0);
   const onOverflowRef = useRef(onPageOverflow);
@@ -82,6 +84,7 @@ function useContactList({ page, pageSize, query, sort }: ListQuery, onPageOverfl
     const isLatest = () => requestId === requestRef.current;
 
     setLoading(true);
+    setError(null);
     try {
       const data = await contactApi.getContacts({
         page,
@@ -102,7 +105,7 @@ function useContactList({ page, pageSize, query, sort }: ListQuery, onPageOverfl
       setTotalElements(data.totalElements);
     } catch (err) {
       if (isLatest()) {
-        toast.error(parseApiError(err).message);
+        setError(parseApiError(err).message);
       }
     } finally {
       if (isLatest()) {
@@ -111,11 +114,18 @@ function useContactList({ page, pageSize, query, sort }: ListQuery, onPageOverfl
     }
   }, [page, pageSize, query, sort]);
 
+  // Always points to the newest load, so a late mutation callback refreshes the CURRENT view
+  const loadRef = useRef(load);
+  useEffect(() => {
+    loadRef.current = load;
+  }, [load]);
+  const reload = useCallback(() => loadRef.current(), []);
+
   useEffect(() => {
     void load();
   }, [load]);
 
-  return { contacts, loading, totalPages, totalElements, reload: load };
+  return { contacts, loading, error, totalPages, totalElements, reload };
 }
 
 function LoadingSkeleton() {
@@ -350,8 +360,21 @@ function ContactsCards({
   );
 }
 
+function LoadError({ message, onRetry }: Readonly<{ message: string; onRetry: () => void }>) {
+  return (
+    <div className="space-y-3">
+      <Alert variant="error">{message}</Alert>
+      <Button variant="secondary" onClick={onRetry}>
+        Retry
+      </Button>
+    </div>
+  );
+}
+
 interface ContactsBodyProps {
   loading: boolean;
+  error: string | null;
+  onRetry: () => void;
   contacts: ContactSummary[];
   viewMode: 'table' | 'cards';
   searchQuery: string;
@@ -362,6 +385,8 @@ interface ContactsBodyProps {
 
 function ContactsBody({
   loading,
+  error,
+  onRetry,
   contacts,
   viewMode,
   searchQuery,
@@ -371,6 +396,10 @@ function ContactsBody({
 }: Readonly<ContactsBodyProps>) {
   if (loading) {
     return <LoadingSkeleton />;
+  }
+  // A failed request is not an empty directory: show the error with a retry instead
+  if (error) {
+    return <LoadError message={error} onRetry={onRetry} />;
   }
   if (contacts.length === 0) {
     return <EmptyContacts searchQuery={searchQuery} onClearSearch={onClearSearch} onCreate={onCreate} />;
@@ -399,7 +428,7 @@ export default function ContactsPage() {
   const [sortField, setSortField] = useState('createdAt,desc');
   const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
 
-  const { contacts, loading, totalPages, totalElements, reload } = useContactList(
+  const { contacts, loading, error, totalPages, totalElements, reload } = useContactList(
     { page, pageSize, query: debouncedQuery, sort: sortField },
     setPage,
   );
@@ -591,6 +620,8 @@ export default function ContactsPage() {
       {/* Main Content Area: Table / Cards */}
       <ContactsBody
         loading={loading}
+        error={error}
+        onRetry={() => void reload()}
         contacts={contacts}
         viewMode={viewMode}
         searchQuery={searchQuery}
