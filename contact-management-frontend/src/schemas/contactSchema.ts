@@ -13,8 +13,8 @@ export const phoneItemSchema = z.object({
 });
 
 export const contactFormSchema = z.object({
-  firstName: z.string().min(1, 'First name is required').max(100),
-  lastName: z.string().min(1, 'Last name is required').max(100),
+  firstName: z.string().trim().min(1, 'First name is required').max(100, 'First name is too long'),
+  lastName: z.string().trim().min(1, 'Last name is required').max(100, 'Last name is too long'),
   title: z.string().max(100).optional().nullable(),
   company: z.string().max(150).optional().nullable(),
   jobPosition: z.string().max(100).optional().nullable(),
