@@ -11,6 +11,9 @@ import { formatDate } from '../../utils/format';
 type DashboardSummary = NonNullable<ReturnType<typeof useDashboard>['summary']>;
 type RecentContact = DashboardSummary['recentContacts'][number];
 
+// Router state that tells ContactsPage to open the "create contact" form on arrival.
+const CREATE_CONTACT_INTENT = { openCreate: true };
+
 function RecentContactsTable({ contacts }: Readonly<{ contacts: RecentContact[] }>) {
   return (
     <div className="overflow-hidden rounded-[28px] border border-[#212222]/10 bg-[#f9f1d8]/80 shadow-[10px_10px_24px_rgba(33,34,34,0.10),-10px_-10px_24px_rgba(255,255,255,0.20)]">
@@ -52,21 +55,65 @@ function RecentContactsTable({ contacts }: Readonly<{ contacts: RecentContact[] 
   );
 }
 
-function RecentContactsSection({
-  loading,
-  contacts,
-}: Readonly<{ loading: boolean; contacts: RecentContact[] }>) {
+interface SectionProps {
+  loading: boolean;
+  summary: DashboardSummary | null;
+}
+
+/** Summary counts. Nothing is shown when the request failed, because no result was established. */
+function StatCards({ loading, summary }: Readonly<SectionProps>) {
+  if (loading) {
+    return (
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="h-32 animate-pulse rounded-2xl bg-sand-200/60" />
+        <div className="h-32 animate-pulse rounded-2xl bg-sand-200/60" />
+        <div className="h-32 animate-pulse rounded-2xl bg-sand-200/60" />
+      </div>
+    );
+  }
+  if (!summary) {
+    return null;
+  }
+  return (
+    <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      <StatCard
+        icon={<Users className="h-5 w-5 text-charcoal-800" />}
+        label="Total Contacts"
+        value={summary.totalContacts}
+        subtitle="All saved contacts in your directory"
+      />
+      <StatCard
+        icon={<CalendarDays className="h-5 w-5 text-charcoal-800" />}
+        label="Added Last 30 Days"
+        value={summary.contactsThisMonth}
+        subtitle="New contacts added in the last 30 days"
+      />
+      <StatCard
+        icon={<TrendingUp className="h-5 w-5 text-charcoal-800" />}
+        label="Added Last 7 Days"
+        value={summary.contactsThisWeek}
+        subtitle="New contacts added in the last 7 days"
+      />
+    </div>
+  );
+}
+
+/** Recent contacts. The empty state appears only after a successful response with no contacts. */
+function RecentContactsSection({ loading, summary }: Readonly<SectionProps>) {
   if (loading) {
     return <div className="h-48 animate-pulse rounded-2xl bg-sand-200/60" />;
   }
-  if (contacts.length === 0) {
+  if (!summary) {
+    return null;
+  }
+  if (summary.recentContacts.length === 0) {
     return (
       <EmptyState
         icon={<UserPlus className="h-6 w-6 text-bronze-500" />}
         title="No contacts yet"
         description="Your directory is currently empty. Start building your professional and personal network by creating your first contact."
         action={
-          <Link to="/contacts">
+          <Link to="/contacts" state={CREATE_CONTACT_INTENT}>
             <Button leadingIcon={<Plus className="h-4 w-4" />}>
               Create First Contact
             </Button>
@@ -75,7 +122,7 @@ function RecentContactsSection({
       />
     );
   }
-  return <RecentContactsTable contacts={contacts} />;
+  return <RecentContactsTable contacts={summary.recentContacts} />;
 }
 
 export default function DashboardPage() {
@@ -98,7 +145,7 @@ export default function DashboardPage() {
           </p>
         </div>
 
-        <Link to="/contacts">
+        <Link to="/contacts" state={CREATE_CONTACT_INTENT}>
           <Button leadingIcon={<Plus className="h-4 w-4" />}>
             Add Contact
           </Button>
@@ -110,6 +157,7 @@ export default function DashboardPage() {
         <div className="space-y-2">
           <Alert variant="error">{error}</Alert>
           <button
+            type="button"
             onClick={() => refetch()}
             className="text-xs font-semibold text-bronze-600 underline hover:no-underline"
           >
@@ -119,36 +167,7 @@ export default function DashboardPage() {
       )}
 
       {/* Summary Statistics Cards */}
-      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        {loading ? (
-          <>
-            <div className="h-32 animate-pulse rounded-2xl bg-sand-200/60" />
-            <div className="h-32 animate-pulse rounded-2xl bg-sand-200/60" />
-            <div className="h-32 animate-pulse rounded-2xl bg-sand-200/60" />
-          </>
-        ) : (
-          <>
-            <StatCard
-              icon={<Users className="h-5 w-5 text-charcoal-800" />}
-              label="Total Contacts"
-              value={summary?.totalContacts ?? 0}
-              subtitle="All saved contacts in your directory"
-            />
-            <StatCard
-              icon={<CalendarDays className="h-5 w-5 text-charcoal-800" />}
-              label="Added This Month"
-              value={summary?.contactsThisMonth ?? 0}
-              subtitle="New additions in current calendar month"
-            />
-            <StatCard
-              icon={<TrendingUp className="h-5 w-5 text-charcoal-800" />}
-              label="Added This Week"
-              value={summary?.contactsThisWeek ?? 0}
-              subtitle="New contacts registered in last 7 days"
-            />
-          </>
-        )}
-      </div>
+      <StatCards loading={loading} summary={summary} />
 
       {/* Recent Contacts Section */}
       <div className="space-y-4">
@@ -164,7 +183,7 @@ export default function DashboardPage() {
           </Link>
         </div>
 
-        <RecentContactsSection loading={loading} contacts={summary?.recentContacts ?? []} />
+        <RecentContactsSection loading={loading} summary={summary} />
       </div>
     </div>
   );

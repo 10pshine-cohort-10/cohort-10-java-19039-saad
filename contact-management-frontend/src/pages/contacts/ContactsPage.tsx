@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '../../components/common/Button';
 import { EmptyState } from '../../components/common/EmptyState';
 import { ConfirmDialog } from '../../components/modals/ConfirmDialog';
@@ -46,6 +47,11 @@ interface ListQuery {
 }
 
 const fullName = (contact: ContactSummary) => `${contact.firstName} ${contact.lastName}`;
+
+/** True when the router state asks this page to open the "create contact" form (sent by the dashboard). */
+function hasCreateIntent(state: unknown): boolean {
+  return typeof state === 'object' && state !== null && (state as Record<string, unknown>).openCreate === true;
+}
 
 /**
  * Loads the contact list. Only the LATEST request may update rows, totals, errors or loading
@@ -433,6 +439,18 @@ export default function ContactsPage() {
     }, 350);
     return () => clearTimeout(timer);
   }, [searchQuery]);
+
+  // Open the create form when the dashboard sent a creation intent. The intent is then removed
+  // from the history entry, so a refresh or the back button does not reopen the form.
+  const location = useLocation();
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (hasCreateIntent(location.state)) {
+      setEditingContactId(null);
+      setFormModalOpen(true);
+      navigate(location.pathname + location.search, { replace: true, state: null });
+    }
+  }, [location.state, location.pathname, location.search, navigate]);
 
   const handleOpenCreate = () => {
     setEditingContactId(null);
