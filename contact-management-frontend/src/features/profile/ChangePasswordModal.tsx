@@ -10,6 +10,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { passwordSchema } from '../../schemas/authSchemas';
 import { parseApiError } from '../../utils/errors';
 import { profileApi } from './profileApi';
+import { useEffect } from 'react';
 
 const changePasswordSchema = z
   .object({
@@ -28,6 +29,7 @@ interface ChangePasswordModalProps {
   isOpen: boolean;
   onClose: () => void;
 }
+
 
 export function ChangePasswordModal({ isOpen, onClose }: ChangePasswordModalProps) {
   const { logout } = useAuth();
@@ -49,6 +51,13 @@ export function ChangePasswordModal({ isOpen, onClose }: ChangePasswordModalProp
 
   const newPasswordValue = watch('newPassword');
 
+  // Clear typed passwords and validation errors whenever the modal closes
+  useEffect(() => {
+    if (!isOpen) {
+      reset();
+    }
+  }, [isOpen, reset]);
+
   const onSubmit = async (values: ChangePasswordFormValues) => {
     try {
       await profileApi.changePassword({
@@ -60,7 +69,8 @@ export function ChangePasswordModal({ isOpen, onClose }: ChangePasswordModalProp
       toast.success('Password changed successfully. Please sign in again.');
       reset();
       onClose();
-      // After changing password, all session tokens are revoked server-side; sign out to prompt new login
+
+      // Sign out after password change because session tokens are revoked
       await logout();
     } catch (err) {
       toast.error(parseApiError(err).message);
@@ -90,7 +100,10 @@ export function ChangePasswordModal({ isOpen, onClose }: ChangePasswordModalProp
             error={errors.newPassword?.message}
             {...register('newPassword')}
           />
-          {newPasswordValue && <PasswordStrength value={newPasswordValue} />}
+
+          {newPasswordValue && (
+            <PasswordStrength value={newPasswordValue} />
+          )}
         </div>
 
         <PasswordField
@@ -101,9 +114,14 @@ export function ChangePasswordModal({ isOpen, onClose }: ChangePasswordModalProp
         />
 
         <div className="flex items-center justify-end gap-3 pt-4">
-          <Button variant="secondary" onClick={onClose} disabled={isSubmitting}>
+          <Button
+            variant="secondary"
+            onClick={onClose}
+            disabled={isSubmitting}
+          >
             Cancel
           </Button>
+
           <Button type="submit" loading={isSubmitting}>
             Update Password
           </Button>
