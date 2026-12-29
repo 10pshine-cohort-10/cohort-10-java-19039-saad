@@ -1,3 +1,4 @@
+
 import { zodResolver } from '@hookform/resolvers/zod';
 import { KeyRound, Mail, Pencil, Phone, ShieldCheck, User } from 'lucide-react';
 import { useState } from 'react';
@@ -14,15 +15,15 @@ import { parseApiError } from '../../utils/errors';
 import { formatDate, initials } from '../../utils/format';
 
 const editProfileSchema = z.object({
-  firstName: z.string().min(1, 'First name is required').max(100),
-  lastName: z.string().min(1, 'Last name is required').max(100),
+  firstName: z.string().trim().min(1, 'First name is required').max(100),
+  lastName: z.string().trim().min(1, 'Last name is required').max(100),
   phone: phoneSchema,
 });
 
 type EditProfileFormValues = z.infer<typeof editProfileSchema>;
 
 export default function ProfilePage() {
-  const { user, logout } = useAuth();
+  const { user, logout, updateUser } = useAuth();
   const [isEditing, setIsEditing] = useState(false);
   const [passwordModalOpen, setPasswordModalOpen] = useState(false);
 
@@ -49,10 +50,9 @@ export default function ProfilePage() {
         lastName: values.lastName.trim(),
         phone: values.phone.trim(),
       });
-      // Update local storage / user state
-      user.firstName = updated.firstName;
-      user.lastName = updated.lastName;
-      user.phone = updated.phone;
+
+      // Publish the updated user through AuthProvider.
+      updateUser({ ...user, ...updated });
 
       toast.success('Profile updated successfully');
       setIsEditing(false);
@@ -84,7 +84,9 @@ export default function ProfilePage() {
               <h3 className="font-display text-xl font-medium text-charcoal-900">
                 {user.firstName} {user.lastName}
               </h3>
-              <p className="text-xs text-charcoal-500">Member since {formatDate(user.createdAt)}</p>
+              <p className="text-xs text-charcoal-500">
+                Member since {formatDate(user.createdAt)}
+              </p>
             </div>
           </div>
 
@@ -100,6 +102,7 @@ export default function ProfilePage() {
             ) : (
               <Button
                 variant="secondary"
+                disabled={isSubmitting}
                 onClick={() => {
                   reset();
                   setIsEditing(false);
@@ -141,14 +144,18 @@ export default function ProfilePage() {
                 {...register('phone')}
               />
               <div>
-                <label className="block text-xs font-medium text-charcoal-600">Email Address</label>
+                <label className="block text-xs font-medium text-charcoal-600">
+                  Email Address
+                </label>
                 <input
                   type="text"
                   disabled
                   value={user.email}
                   className="mt-1 w-full cursor-not-allowed rounded-xl border border-sand-300 bg-sand-100/50 px-3 py-2 text-sm text-charcoal-500"
                 />
-                <p className="mt-1 text-[11px] text-charcoal-400">Email address cannot be changed.</p>
+                <p className="mt-1 text-[11px] text-charcoal-400">
+                  Email address cannot be changed.
+                </p>
               </div>
             </div>
 
@@ -163,7 +170,9 @@ export default function ProfilePage() {
             <div className="flex items-start gap-3">
               <User className="mt-0.5 h-4 w-4 text-bronze-600" />
               <div>
-                <dt className="text-xs font-medium uppercase tracking-wider text-charcoal-400">Full Name</dt>
+                <dt className="text-xs font-medium uppercase tracking-wider text-charcoal-400">
+                  Full Name
+                </dt>
                 <dd className="mt-1 text-sm font-medium text-charcoal-800">
                   {user.firstName} {user.lastName}
                 </dd>
@@ -173,23 +182,33 @@ export default function ProfilePage() {
             <div className="flex items-start gap-3">
               <Mail className="mt-0.5 h-4 w-4 text-bronze-600" />
               <div>
-                <dt className="text-xs font-medium uppercase tracking-wider text-charcoal-400">Email Address</dt>
-                <dd className="mt-1 text-sm font-medium text-charcoal-800">{user.email}</dd>
+                <dt className="text-xs font-medium uppercase tracking-wider text-charcoal-400">
+                  Email Address
+                </dt>
+                <dd className="mt-1 text-sm font-medium text-charcoal-800">
+                  {user.email}
+                </dd>
               </div>
             </div>
 
             <div className="flex items-start gap-3">
               <Phone className="mt-0.5 h-4 w-4 text-bronze-600" />
               <div>
-                <dt className="text-xs font-medium uppercase tracking-wider text-charcoal-400">Phone Number</dt>
-                <dd className="mt-1 text-sm font-medium text-charcoal-800">{user.phone}</dd>
+                <dt className="text-xs font-medium uppercase tracking-wider text-charcoal-400">
+                  Phone Number
+                </dt>
+                <dd className="mt-1 text-sm font-medium text-charcoal-800">
+                  {user.phone}
+                </dd>
               </div>
             </div>
 
             <div className="flex items-start gap-3">
               <ShieldCheck className="mt-0.5 h-4 w-4 text-bronze-600" />
               <div>
-                <dt className="text-xs font-medium uppercase tracking-wider text-charcoal-400">Security & Sessions</dt>
+                <dt className="text-xs font-medium uppercase tracking-wider text-charcoal-400">
+                  Security & Sessions
+                </dt>
                 <dd className="mt-1 inline-flex items-center rounded-full bg-success-50 px-2.5 py-0.5 text-xs font-medium text-success-600">
                   Active & Authenticated
                 </dd>
