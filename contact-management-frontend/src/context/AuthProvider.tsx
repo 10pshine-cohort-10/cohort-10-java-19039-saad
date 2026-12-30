@@ -1,7 +1,13 @@
+
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import toast from 'react-hot-toast';
 import { authApi } from '../features/authentication/authApi';
-import { clearLocalSession, persistNewSession, refreshSession , revokeOnServer  } from '../features/authentication/sessionService';
+import {
+  clearLocalSession,
+  persistNewSession,
+  refreshSession,
+  revokeOnServer,
+} from '../features/authentication/sessionService';
 import type { LoginPayload, RegisterPayload, User } from '../types/api';
 import { sessionEvents } from '../utils/sessionEvents';
 import { tokenStorage } from '../utils/tokenStorage';
@@ -14,10 +20,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Restore a previous session (if any) once on startup.
   useEffect(() => {
     let active = true;
+
     if (!tokenStorage.getRefreshToken()) {
       setStatus('unauthenticated');
       return undefined;
     }
+
     refreshSession()
       .then((session) => {
         if (active) {
@@ -30,6 +38,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setStatus('unauthenticated');
         }
       });
+
     return () => {
       active = false;
     };
@@ -60,16 +69,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStatus('authenticated');
   }, []);
 
-const logout = useCallback(async () => {
-  const refreshToken = clearLocalSession();
-  setUser(null);
-  setStatus('unauthenticated');
-  await revokeOnServer(refreshToken);
-}, []);
+  const logout = useCallback(async () => {
+    const refreshToken = clearLocalSession();
+    setUser(null);
+    setStatus('unauthenticated');
+    await revokeOnServer(refreshToken);
+  }, []);
+
+  // Publish updated user information to all context consumers.
+  const updateUser = useCallback((updatedUser: User) => {
+    setUser(updatedUser);
+  }, []);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ user, status, login, register, logout }),
-    [user, status, login, register, logout],
+    () => ({ user, status, login, register, logout, updateUser }),
+    [user, status, login, register, logout, updateUser],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

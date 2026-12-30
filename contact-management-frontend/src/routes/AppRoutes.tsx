@@ -7,11 +7,8 @@ import { ProtectedRoute } from './ProtectedRoute';
 import { PublicOnlyRoute } from './PublicOnlyRoute';
 import ContactsPage from '../pages/contacts/ContactsPage';
 import DashboardPage from '../pages/dashboard/DashboardPage';
+import ProfilePage from '../pages/profile/ProfilePage';
 
-// Placeholder until the dashboard, contacts and profile pages arrive in the next PRs.
-function ComingSoon({ title }: Readonly<{ title: string }>) {
-  return <div className="p-6 text-charcoal">{title} is coming soon.</div>;
-}
 
 export function AppRoutes() {
   return (
@@ -29,7 +26,7 @@ export function AppRoutes() {
         <Route element={<AppLayout />}>
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/contacts" element={<ContactsPage />} />
-          <Route path="/profile" element={<ComingSoon title="Profile" />} />
+          <Route path="/profile" element={<ProfilePage />} />
         </Route>
       </Route>
 
